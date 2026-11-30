@@ -1597,7 +1597,7 @@ body.modo-buscador nav .tab:not(#t-catalogoProveedores),body.modo-buscador #ppIm
   <div class="card p-4"><h3 class="font-semibold mb-3">📅 Resumen por día</h3><div id="reporteDias" class="max-h-80 overflow-auto"></div></div>
  </div>
  <div class="grid lg:grid-cols-2 gap-4 items-start">
-  <div class="card p-4 flex flex-col" style="max-height:26rem"><h3 class="font-semibold mb-3 shrink-0">🚲 Bicicletas vendidas por marca / modelo</h3><div id="reporteBicicletasMensual" class="mb-3 shrink-0"></div><div id="reporteBicicletas" class="flex-1 min-h-0 overflow-auto"></div></div>
+  <div class="card p-4 flex flex-col"><h3 class="font-semibold mb-1 shrink-0">🚲 Bicicletas vendidas por marca / modelo</h3><p class="small text-slate-500 mb-3 shrink-0">Cargá el costo una vez por modelo. La venta viene del precio realmente cobrado; si la cambiás queda marcada en ámbar.</p><div id="reporteBicicletasMensual" class="mb-3 shrink-0"></div><div id="reporteBiciGanancia" class="shrink-0"></div><div id="reporteBicicletas" class="flex-1 min-h-0 overflow-auto" style="max-height:30rem"></div></div>
   <div class="card p-4"><h3 class="font-semibold mb-3">🥧 Distribución de Caja</h3><div class="h-56"><canvas id="chartTortaConceptos"></canvas></div></div>
  </div>
  <div class="grid lg:grid-cols-2 gap-4">
@@ -1932,8 +1932,8 @@ async function dbUpdate(tabla,id,payload){
 async function dbDelete(tabla,id){
  // v7: la función del servidor valida la tabla contra una lista blanca, controla el rol
  // y borra en cascada los movimientos de Caja vinculados (venta/OT/compra).
- // armados y modelos_armado no están en la lista blanca de la función del servidor: borrado directo (RLS: authenticated).
- if(tabla==='armados'||tabla==='modelos_armado'||tabla==='gastos'){const {error}=await supabaseClient.from(tabla).delete().eq('id',id);if(error)throw error;return {ok:true}}
+ // armados, modelos_armado y las tablas del módulo Gastos no están en la lista blanca de la función del servidor: borrado directo (RLS: authenticated).
+ if(['armados','modelos_armado','gastos','cheques','gastos_fijos','personas','gastos_personales'].includes(tabla)){const {error}=await supabaseClient.from(tabla).delete().eq('id',id);if(error)throw error;return {ok:true}}
  return rpc('crm_delete_record_v6',{p_table:tabla,p_id:String(id)});
 }
 
@@ -3360,7 +3360,7 @@ async function prepararFacturaCaja(i,emitir=false){
  const m=state.movimientos.find(x=>String(x.id)===String(i));if(!m)return;
  if(facturaRelacionadaCaja(m))return alert('Este movimiento ya tiene una factura asociada.');
  const guardar=document.getElementById('btnGuardarFacturaCaja');if(guardar?.disabled||guardar?.dataset.validado!==firmaValidacion('caja'))return invalidarValidacion('caja'),alert('Primero validá la factura con ARCA (los datos cambiaron desde la última validación).');
- let cx;try{cx=datosConceptoCaja()}catch(e){return alert(e.message)} const cuenta=cuentaArcaSeleccionada('facCajaCuenta'); if(!cuenta)return alert('Elegí la cuenta emisora antes de guardar la factura.'); const payload={origen_tipo:'caja',origen_id:String(m.id),cliente_nombre:facCajaNombre.value.trim()||'Consumidor final',cliente_telefono:facCajaTel.value.trim(),cliente_direccion:(document.getElementById('facCajaDireccion')?.value||'').trim()||null,doc_tipo:Number(facCajaDocTipo.value),doc_nro:facCajaDoc.value.trim(),condicion_iva_receptor:Number(facCajaIva.value),cuenta_arca:cuenta.clave,pto_vta:cuenta.ptoVta,cbte_tipo:tipoCbteEsperado(cuenta.id,Number(facCajaIva.value)),concepto:cx.concepto,servicio_desde:cx.servicio_desde||null,servicio_hasta:cx.servicio_hasta||null,vencimiento_pago:cx.vencimiento_pago||null,descripcion:facCajaDesc.value.trim()||m.concepto,importe:Number(m.monto)||0,moneda:'PES',cotizacion:1,estado:'pendiente'};
+ let cx;try{cx=datosConceptoCaja()}catch(e){return alert(e.message)} const cuenta=cuentaArcaSeleccionada('facCajaCuenta'); if(!cuenta)return alert('Elegí la cuenta emisora antes de guardar la factura.'); const payload={origen_tipo:'caja',origen_id:String(m.id),cliente_nombre:facCajaNombre.value.trim()||'Consumidor final',cliente_telefono:facCajaTel.value.trim(),cliente_direccion:(document.getElementById('facCajaDireccion')?.value||'').trim()||null,cliente_email:(document.getElementById('facCajaEmail')?.value||'').trim()||null,doc_tipo:Number(facCajaDocTipo.value),doc_nro:facCajaDoc.value.trim(),condicion_iva_receptor:Number(facCajaIva.value),cuenta_arca:cuenta.clave,pto_vta:cuenta.ptoVta,cbte_tipo:tipoCbteEsperado(cuenta.id,Number(facCajaIva.value)),concepto:cx.concepto,servicio_desde:cx.servicio_desde||null,servicio_hasta:cx.servicio_hasta||null,vencimiento_pago:cx.vencimiento_pago||null,descripcion:facCajaDesc.value.trim()||m.concepto,importe:Number(m.monto)||0,moneda:'PES',cotizacion:1,estado:'pendiente'};
  try{const creada=await dbInsert('facturas',payload);cerrarModal();await cargarSupabase(true);if(emitir&&creada?.id!=null)return emitirFacturaPendienteARCA(creada.id);alert('Factura guardada como PENDIENTE. Todavía no se emitió nada en ARCA.')}catch(e){alert('No se pudo guardar la factura pendiente: '+e.message)}
 }
 
@@ -5615,6 +5615,101 @@ function toggleFlujoCaja(){
 }
 function mesClaveVenta(fechaISO){const d=new Date(fechaISO);return isNaN(d)?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
 function nombreMesClave(k){const [a,m]=String(k).split('-').map(Number);return new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'}).format(new Date(a,m-1,1))}
+/* v9: ganancia en bicicletas. Dos campos por modelo (costo y venta por unidad); el total es Σ (venta − costo) × cantidad.
+   El costo se guarda por modelo en costos_bicicletas (solo dueño). La venta viene precargada con el precio real cobrado;
+   si se escribe otro valor queda como "manual" (ámbar) y se puede volver al real con ↺. */
+const COSTOS_BICI={mapa:{},cargado:false,cargando:false,err:''};
+let BICI_FILAS=[];
+function biciClave(marca,modelo){return normTxt(marca||'Sin marca')+'|'+normTxt(modelo||'Sin modelo')}
+function biciFmtInput(n){return n==null||isNaN(n)?'':Number(n).toLocaleString('es-AR',{maximumFractionDigits:2})}
+function biciNum(v){
+ let t=String(v??'').replace(/[^\d.,]/g,'');if(!t)return null;
+ const c=t.includes(','),p=t.includes('.');
+ if(c&&p)t=t.replace(/\./g,'').replace(',','.');
+ else if(c)t=t.split(',').length>2?t.replace(/,/g,''):t.replace(',','.');
+ else if(p&&/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');
+ const n=parseFloat(t);return isNaN(n)?null:n;
+}
+async function biciCostosCargar(forzar){
+ if(typeof supabaseClient==='undefined'||typeof puede!=='function'||!puede('reportes'))return;
+ if(COSTOS_BICI.cargando||(COSTOS_BICI.cargado&&!forzar))return;
+ COSTOS_BICI.cargando=true;
+ try{
+  const {data,error}=await supabaseClient.from('costos_bicicletas').select('*').limit(5000);if(error)throw error;
+  const m={};(data||[]).forEach(r=>{m[r.clave]={marca:r.marca,modelo:r.modelo,costo:r.costo==null?null:Number(r.costo),venta:r.precio_venta==null?null:Number(r.precio_venta)}});
+  COSTOS_BICI.mapa=m;COSTOS_BICI.err='';
+ }catch(e){COSTOS_BICI.err=String(e.message||e)}
+ COSTOS_BICI.cargado=true;COSTOS_BICI.cargando=false;
+ if(document.getElementById('reporteBicicletas'))biciRender();
+}
+function biciGananciaFila(f){
+ const c=COSTOS_BICI.mapa[f.clave]||{},venta=c.venta!=null?c.venta:f.real;
+ if(c.costo==null)return {ok:false,venta};
+ return {ok:true,venta,ganancia:(venta-c.costo)*f.cant,ingreso:venta*f.cant};
+}
+function biciPintarFila(i,forzar){
+ const f=BICI_FILAS[i];if(!f)return;
+ const c=COSTOS_BICI.mapa[f.clave]||{},manual=c.venta!=null,g=biciGananciaFila(f);
+ const el=document.getElementById('biciG'+i);
+ if(el){
+  if(!g.ok){el.innerHTML='<span class="small" style="color:#d97706">Falta costo</span>'}
+  else{el.className='text-right shrink-0 '+(g.ganancia>=0?'text-emerald-700':'text-rose-700');el.textContent=money(g.ganancia)}
+ }
+ const iv=document.getElementById('biciV'+i),ic=document.getElementById('biciC'+i),br=document.getElementById('biciR'+i);
+ if(iv){iv.style.borderColor=manual?'#d97706':'';if(forzar||document.activeElement!==iv)iv.value=biciFmtInput(manual?c.venta:Math.round(f.real))}
+ if(ic&&(forzar||document.activeElement!==ic))ic.value=biciFmtInput(c.costo);
+ if(br)br.style.display=manual?'inline':'none';
+}
+function biciPintarTotales(){
+ const host=document.getElementById('reporteBiciGanancia');if(!host)return;
+ if(!BICI_FILAS.length){host.innerHTML='';return}
+ let gan=0,ing=0,con=0,sin=0,sinBicis=0;
+ BICI_FILAS.forEach(f=>{const g=biciGananciaFila(f);if(!g.ok){sin++;sinBicis+=f.cant;return}con++;gan+=g.ganancia;ing+=g.ingreso});
+ const margen=ing>0?(gan/ing*100).toFixed(1).replace('.',',')+'% de margen · ':'';
+ host.innerHTML=`<div class="p-3 rounded-lg bg-slate-50 mb-3"><span class="small">Ganancia en bicicletas · ${esc(etiquetaPeriodo())}</span>
+  <div class="text-2xl font-bold ${gan>=0?'text-emerald-700':'text-rose-700'}">${con?money(gan):'—'}</div>
+  <div class="small text-slate-500">${margen}${con} de ${BICI_FILAS.length} modelo(s) con costo cargado</div>
+  ${sin?`<div class="small mt-1" style="color:#d97706">⚠ ${sin} modelo(s) (${sinBicis} bici) sin costo: NO están sumados en la ganancia.</div>`:''}
+  ${COSTOS_BICI.err?`<div class="small mt-1" style="color:#fb7185">⚠ No pude leer/guardar costos: ${esc(COSTOS_BICI.err)}<br>Corré <b>migracion_costos_bicicletas.sql</b> en el SQL Editor de Supabase y recargá.</div>`:''}</div>`;
+}
+function biciRender(){
+ const rb=document.getElementById('reporteBicicletas');if(!rb)return;
+ if(!BICI_FILAS.length){rb.innerHTML='<p class="text-slate-400">Sin ventas con marca/modelo en este período.</p>';biciPintarTotales();return}
+ const dis=(COSTOS_BICI.err||!puede('reportes'))?'disabled':'';
+ rb.innerHTML=BICI_FILAS.map((f,i)=>`<div class="border-b py-2 text-sm">
+  <div class="flex justify-between gap-2"><span class="min-w-0">${esc(f.nombre)}<br><span class="small text-slate-500">${f.cant} bicicleta(s) · cobrado ${money(f.total)}</span></span><b id="biciG${i}" class="text-right shrink-0"></b></div>
+  <div class="grid grid-cols-2 gap-2 mt-1.5">
+   <label class="small text-slate-500">Costo (por bici)<input id="biciC${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="Costo" ${dis} onfocus="this.select()" onchange="biciGuardar(${i},'costo')" class="border p-1.5 rounded-lg w-full text-sm"></label>
+   <label class="small text-slate-500">Venta (por bici) <button type="button" id="biciR${i}" onclick="biciVentaReal(${i})" style="display:none;color:#d97706" class="underline" title="Volver al precio realmente cobrado">↺ real</button><input id="biciV${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="Venta" ${dis} onfocus="this.select()" onchange="biciGuardar(${i},'venta')" class="border p-1.5 rounded-lg w-full text-sm"></label>
+  </div></div>`).join('');
+ BICI_FILAS.forEach((f,i)=>biciPintarFila(i));
+ biciPintarTotales();
+}
+function biciVentaReal(i){const el=document.getElementById('biciV'+i);if(!el)return;el.value='';biciGuardar(i,'venta')}
+async function biciGuardar(i,campo){
+ const f=BICI_FILAS[i];if(!f||!puede('reportes'))return;
+ const el=document.getElementById(campo==='costo'?'biciC'+i:'biciV'+i);if(!el)return;
+ const prev=COSTOS_BICI.mapa[f.clave]?{...COSTOS_BICI.mapa[f.clave]}:{marca:f.marca,modelo:f.modelo,costo:null,venta:null};
+ const raw=el.value.trim(),n=raw===''?null:biciNum(raw);
+ if(raw!==''&&(n==null||n<0)){alert('Ingresá un importe válido (solo números, sin signo).');biciPintarFila(i,true);return}
+ const nuevo={...prev,marca:f.marca,modelo:f.modelo};
+ if(campo==='costo')nuevo.costo=n;
+ else nuevo.venta=(n==null||Math.abs(n-Math.round(f.real))<1)?null:n; // igual al real = sin ajuste manual
+ if(nuevo.costo===prev.costo&&nuevo.venta===prev.venta){biciPintarFila(i,true);return}
+ // Se aplica al instante en pantalla (así se puede seguir tipeando con Tab) y se guarda en segundo plano.
+ COSTOS_BICI.mapa[f.clave]=nuevo;biciPintarFila(i,true);biciPintarTotales();
+ try{
+  const act=COSTOS_BICI.mapa[f.clave];
+  const {error}=await supabaseClient.from('costos_bicicletas').upsert({clave:f.clave,marca:f.marca,modelo:f.modelo,costo:act.costo,precio_venta:act.venta,updated_at:new Date().toISOString()},{onConflict:'clave'});
+  if(error)throw error;
+ }catch(e){
+  const act=COSTOS_BICI.mapa[f.clave]||{};
+  // Se revierte solo el campo que falló (si se editó el otro mientras tanto, se conserva).
+  COSTOS_BICI.mapa[f.clave]={...act,[campo==='costo'?'costo':'venta']:prev[campo==='costo'?'costo':'venta']};
+  biciPintarFila(i);biciPintarTotales();
+  alert('No se pudo guardar: '+(e.message||e)+'\n\nSi es la primera vez, corré migracion_costos_bicicletas.sql en Supabase.');
+ }
+}
 function renderResumenMensualBicicletas(){
  const host=document.getElementById('reporteBicicletasMensual');if(!host)return;
  const meses={};(state.ventas||[]).forEach(v=>{const k=mesClaveVenta(v.fecha);if(!k)return;meses[k]=(meses[k]||0)+(Number(v.cantidad)||1)});
@@ -5687,8 +5782,9 @@ function reportes(){
  const agrupar=document.getElementById('rAgrupar')?.value||'dia';let flujo={};ms.forEach(m=>{const k=clavePeriodo(m.fecha,agrupar);flujo[k]??={e:0,s:0};if(m.tipo==='Entrada')flujo[k].e+=m.monto;else flujo[k].s+=m.monto});
  reporteFlujo.innerHTML=Object.entries(flujo).sort((a,b)=>b[0].localeCompare(a[0])).map(([k,x])=>`<tr class="border-b"><td class="p-2">${k}</td><td class="p-2 text-right text-emerald-700">${money(x.e)}</td><td class="p-2 text-right text-rose-700">${money(x.s)}</td><td class="p-2 text-right">${money(x.e+x.s)}</td><td class="p-2 text-right font-bold">${money(x.e-x.s)}</td></tr>`).join('')||'<tr><td colspan="5" class="p-4 text-center text-slate-400">Sin movimientos.</td></tr>';
  // Ventas por marca/modelo
- let bicis={};vs.filter(v=>v.marca||v.modelo).forEach(v=>{const k=(v.marca||'Sin marca')+' · '+(v.modelo||'Sin modelo');bicis[k]??={cant:0,total:0};bicis[k].cant+=Number(v.cantidad)||0;bicis[k].total+=Number(v.total)||0});
- const rb=document.getElementById('reporteBicicletas');if(rb)rb.innerHTML=Object.entries(bicis).sort((a,b)=>b[1].cant-a[1].cant).map(([k,x])=>`<div class="flex justify-between border-b py-2 text-sm"><span>${esc(k)}<br><span class="small text-slate-500">${x.cant} bicicleta(s)</span></span><b>${money(x.total)}</b></div>`).join('')||'<p class="text-slate-400">Sin ventas con marca/modelo en este período.</p>';
+ const bm={};vs.filter(v=>v.marca||v.modelo).forEach(v=>{const clave=biciClave(v.marca,v.modelo),b=bm[clave]??={clave,marca:v.marca||'Sin marca',modelo:v.modelo||'Sin modelo',cant:0,total:0};b.cant+=Number(v.cantidad)||1;b.total+=Number(v.total)||0});
+ BICI_FILAS=Object.values(bm).map(b=>({...b,nombre:b.marca+' · '+b.modelo,real:b.cant?b.total/b.cant:0})).sort((a,b)=>b.cant-a.cant||a.nombre.localeCompare(b.nombre,'es'));
+ biciRender();biciCostosCargar();
  renderResumenMensualBicicletas();
  // Compras a proveedores: operaciones, unidades y monto por proveedor
  const cs=filtrarCompras();let prov={};cs.forEach(c=>{const k=c.proveedor||'Sin proveedor';prov[k]??={ops:0,cant:0,total:0};prov[k].ops++;prov[k].cant+=Number(c.cantidad)||0;prov[k].total+=Number(c.total)||0});
@@ -6038,7 +6134,7 @@ async function gastoEliminar(id){
 async function gastoReabrir(id){
  const g=(state.gastos||[]).find(x=>String(x.id)===String(id));let borrar=false;
  if(g?.cajaId)borrar=confirm('Este pago tenía un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejarlo en Caja.');
- try{if(borrar){try{await dbDelete('caja',g.cajaId)}catch(e){alert('No se pudo borrar el movimiento de Caja: '+e.message)}}
+ try{if(borrar){try{await dbDelete('caja',g.cajaId)}catch(e){throw new Error('No se pudo borrar el movimiento de Caja ('+e.message+'). No se hizo ningún cambio en el registro.')}}
   await dbUpdate('gastos',id,{estado:'pendiente',pagado_fecha:null,monto_pagado:null,medio:null,caja_id:(borrar||!g?.cajaId)?null:g.cajaId});cerrarModal();await gastosCargar();if(borrar)try{await cargarSupabase(true,['caja'])}catch(_){}}catch(e){alert('No se pudo reabrir: '+e.message)}
 }
 function gastoPagar(id){
@@ -6165,7 +6261,7 @@ async function chequeEliminar(id){
 async function chequeReabrir(id){
  const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
  let borrarCaja=false;if(c.cajaId)borrarCaja=confirm('Este cheque tenía un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejar el movimiento en Caja.');
- try{if(borrarCaja){try{await dbDelete('caja',c.cajaId)}catch(e){alert('No se pudo borrar el movimiento de Caja: '+e.message)}}
+ try{if(borrarCaja){try{await dbDelete('caja',c.cajaId)}catch(e){throw new Error('No se pudo borrar el movimiento de Caja ('+e.message+'). No se hizo ningún cambio en el registro.')}}
   await dbUpdate('cheques',c.id,{estado:c.tipo==='emitido'?'pendiente':'cartera',estado_fecha:null,caja_id:borrarCaja||!c.cajaId?null:c.cajaId});cerrarModal();await gastosRefrescarTodo(true)}
  catch(e){alert('No se pudo reabrir: '+e.message)}
 }
@@ -6349,7 +6445,7 @@ async function personalGastoEliminar(id){
  const g=(state.gpers||[]).find(x=>String(x.id)===String(id));if(!g)return;
  let borrar=false;if(g.caja_id)borrar=confirm('Este retiro tiene un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejarlo en Caja.');
  else if(!confirm('¿Eliminar este gasto?'))return;
- try{if(borrar){try{await dbDelete('caja',g.caja_id)}catch(e){alert('No se pudo borrar el movimiento de Caja: '+e.message)}}
+ try{if(borrar){try{await dbDelete('caja',g.caja_id)}catch(e){throw new Error('No se pudo borrar el movimiento de Caja ('+e.message+'). No se hizo ningún cambio en el registro.')}}
   await dbDelete('gastos_personales',id);cerrarModal();await gastosCargarExtra();gastosRender();if(borrar)try{await cargarSupabase(true,['caja'])}catch(_){}}
  catch(e){alert('No se pudo eliminar: '+e.message)}
 }
@@ -6419,8 +6515,14 @@ async function bkCopia(formato){
    const json=JSON.stringify({sistema:'Bicicletería del Abasto',generado:new Date().toISOString(),resumen,tablas});
    bkDescargar(`copia_abasto_${fecha}.json`,new Blob([json],{type:'application/json'}));
   }
-  try{localStorage.setItem(BK_KEY,new Date().toISOString())}catch(e){}
-  if(st)st.innerHTML=`✅ Copia lista: ${Object.values(resumen).reduce((a,b)=>a+b,0).toLocaleString('es-AR')} registros en ${Object.keys(resumen).length} tablas.${aviso.length?`<br><span style="color:#fbbf24">No se pudieron leer: ${esc(aviso.join(' | '))}</span>`:''}`;
+  const totalReg=Object.values(resumen).reduce((a,b)=>a+b,0).toLocaleString('es-AR');
+  if(aviso.length){
+   // Copia incompleta: se descarga lo que se pudo leer, pero NO se registra como "última copia" para que no engañe.
+   if(st)st.innerHTML=`<span style="color:#fbbf24">⚠ Copia PARCIAL: ${totalReg} registros en ${Object.keys(resumen).length} tablas. NO se pudieron leer: ${esc(aviso.join(' | '))}. No cuenta como copia de seguridad completa; revisá permisos/tablas y repetila.</span>`;
+  }else{
+   try{localStorage.setItem(BK_KEY,new Date().toISOString())}catch(e){}
+   if(st)st.innerHTML=`✅ Copia completa: ${totalReg} registros en ${Object.keys(resumen).length} tablas.`;
+  }
   respaldoInit();
  }catch(e){if(st)st.innerHTML=`<span style="color:#fb7185">❌ No se pudo hacer la copia: ${esc(e.message||String(e))}</span>`}
  finally{btns.forEach(b=>b.disabled=false)}
