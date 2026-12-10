@@ -1717,12 +1717,13 @@ async function rpc(nombre,params,reintento=true){
  if(data&&data.ok===false)throw new Error(data.error||'Supabase rechazó la operación.');
  return data;
 }
-/* Roles: dueno | mostrador | taller */
+/* Roles: dueno | mostrador | taller | contador (solo lectura) */
 let rolActual='dueno',tabActual='dashboard';
 const PERMISOS={
  dueno:{borrar:true,emitir:true,caja:true,reportes:true,compras:true,ventas:true,admin:true,editarCaja:true,anular:true,gastos:true},
  mostrador:{borrar:false,emitir:true,caja:true,reportes:false,compras:true,ventas:true,admin:false,editarCaja:false,anular:false},
- taller:{borrar:false,emitir:false,caja:false,reportes:false,compras:false,ventas:false,admin:false,editarCaja:false,anular:false}
+ taller:{borrar:false,emitir:false,caja:false,reportes:false,compras:false,ventas:false,admin:false,editarCaja:false,anular:false},
+ contador:{borrar:false,emitir:false,caja:true,reportes:true,compras:true,ventas:true,admin:false,editarCaja:false,anular:false,gastos:true}
 };
 function puede(p){return !!(PERMISOS[rolActual]||PERMISOS.mostrador)[p]}
 const TAB_PERMISO={precios:'admin',gastos:'gastos',caja:'caja',reportes:'reportes',compras:'compras',catalogoProveedores:'compras',ventas:'ventas',configuracion:'caja'};
@@ -1827,12 +1828,26 @@ async function iniciarAplicacion(){
 }
 async function cargarRol(){
  try{const {data,error}=await supabaseClient.rpc('crm_mi_rol');if(!error&&data)rolActual=String(data)}catch(_){}
+ if(rolActual==='contador')instalarSoloLectura();
  aplicarRol();
 }
+/* Rol contador: ve todo y no modifica nada. Esto es solo la parte visible: lo que realmente lo impide es la base de datos
+   (migracion_contador.sql). Acá se frena antes de llamar, para mostrar un aviso claro en lugar de un error técnico. */
+function instalarSoloLectura(){
+ if(window.__soloLectura)return;window.__soloLectura=true;
+ const MSG='Tu usuario es de solo lectura: podés ver todo, pero no modificar nada.';
+ let ult=0;const avisar=()=>{if(Date.now()-ult>4000){ult=Date.now();try{alert(MSG)}catch(_){}}};
+ const vacio=()=>{const p=new Proxy({},{get(_,k){if(k==='then')return (res,rej)=>{avisar();return Promise.resolve({data:null,error:{message:MSG}}).then(res,rej)};return ()=>p}});return p};
+ const from0=supabaseClient.from.bind(supabaseClient);
+ supabaseClient.from=t=>{const q=from0(t);return new Proxy(q,{get(o,k){if(k==='insert'||k==='update'||k==='delete'||k==='upsert')return ()=>vacio();const v=o[k];return typeof v==='function'?v.bind(o):v}})};
+ const rpc0=supabaseClient.rpc.bind(supabaseClient);
+ supabaseClient.rpc=(n,a,o)=>['crm_mi_rol','crm_version'].includes(n)?rpc0(n,a,o):(avisar(),Promise.resolve({data:null,error:{message:MSG}}));
+ if(supabaseClient.functions)supabaseClient.functions.invoke=async()=>{avisar();return {data:null,error:{message:MSG}}};
+}
 function aplicarRol(){
- document.body.classList.remove('rol-dueno','rol-mostrador','rol-taller');
+ document.body.classList.remove('rol-dueno','rol-mostrador','rol-taller','rol-contador');
  document.body.classList.add('rol-'+rolActual);
- const b=document.getElementById('rolBadge');if(b)b.textContent={dueno:'👤 Dueño',mostrador:'👤 Mostrador',taller:'👤 Taller'}[rolActual]||rolActual;
+ const b=document.getElementById('rolBadge');if(b)b.textContent={dueno:'👤 Dueño',mostrador:'👤 Mostrador',taller:'👤 Taller',contador:'👁 Contador (solo lectura)'}[rolActual]||rolActual;
  Object.entries(TAB_PERMISO).forEach(([t,p])=>{const el=document.getElementById('t-'+t);if(el)el.classList.toggle('hidden',!puede(p))});
  if(TAB_PERMISO[tabActual]&&!puede(TAB_PERMISO[tabActual]))tab('dashboard');
 }
@@ -8137,9 +8152,9 @@ async function abrirUsuarios(){
   const us=r.usuarios||[];
   const sinAsignar=!us.some(u=>u.asignado);
   abrirModal('👥 Usuarios y roles',`<div class="space-y-3">
-   <p class="small text-slate-500"><b>Dueño:</b> todo. <b>Mostrador:</b> ventas, caja, CRM, stock, compras y facturación; no borra, no edita movimientos de Caja ni ve Reportes. <b>Taller:</b> taller, CRM y stock; no ve Caja, Ventas, Compras ni factura.</p>
+   <p class="small text-slate-500"><b>Dueño:</b> todo. <b>Mostrador:</b> ventas, caja, CRM, stock, compras y facturación; no borra, no edita movimientos de Caja ni ve Reportes. <b>Taller:</b> taller, CRM y stock; no ve Caja, Ventas, Compras ni factura. <b>Contador:</b> ve Ventas, Caja, Compras, Gastos y Reportes, y no puede modificar nada.</p>
    ${sinAsignar?'<div class="bg-amber-50 border border-amber-200 rounded p-3 text-sm">Todavía no hay roles asignados: hoy todos entran como dueño. Al asignar el primero, vos quedás como dueño y el resto como mostrador hasta que les cambies el rol.</div>':''}
-   <div class="space-y-2">${us.map(u=>`<div class="border rounded p-2 flex flex-wrap justify-between items-center gap-2"><span><b>${esc(u.email)}</b><br><span class="small text-slate-500">Último ingreso: ${u.ultimo_ingreso?fecha(u.ultimo_ingreso):'—'}</span></span><select onchange="cambiarRolUsuario('${esc(u.user_id)}',this.value)" class="border p-2 rounded">${['dueno','mostrador','taller'].map(x=>`<option value="${x}" ${x===u.rol?'selected':''}>${{dueno:'Dueño',mostrador:'Mostrador',taller:'Taller'}[x]}</option>`).join('')}</select></div>`).join('')}</div>
+   <div class="space-y-2">${us.map(u=>`<div class="border rounded p-2 flex flex-wrap justify-between items-center gap-2"><span><b>${esc(u.email)}</b><br><span class="small text-slate-500">Último ingreso: ${u.ultimo_ingreso?fecha(u.ultimo_ingreso):'—'}</span></span><select onchange="cambiarRolUsuario('${esc(u.user_id)}',this.value)" class="border p-2 rounded">${['dueno','mostrador','taller','contador'].map(x=>`<option value="${x}" ${x===u.rol?'selected':''}>${{dueno:'Dueño',mostrador:'Mostrador',taller:'Taller',contador:'Contador (solo lectura)'}[x]}</option>`).join('')}</select></div>`).join('')}</div>
    <p class="small text-slate-500">Los usuarios nuevos se crean desde Supabase → Authentication → Users.</p></div>`);
  }catch(e){abrirModal('👥 Usuarios y roles',`<div class="bg-rose-50 border border-rose-200 rounded p-3 text-sm">${esc(e.message)}</div>`)}
 }
