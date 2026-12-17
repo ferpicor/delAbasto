@@ -1444,7 +1444,7 @@ body.modo-buscador nav .tab:not(#t-catalogoProveedores),body.modo-buscador #ppIm
     <label class="text-sm font-semibold">Margen general %</label><input id="ppMargenGeneral" type="number" min="0" step="0.1" class="border p-2 rounded-lg w-24" value="50" onchange="ppCambiarMargenGeneral(this.value)">
     <select id="ppRedondeo" class="border p-2 rounded-lg" onchange="ppCambiarRedondeo(this.value)" title="Redondeo del precio sugerido"><option value="0">Sin redondeo</option><option value="10">Redondear a $10</option><option value="100">Redondear a $100</option><option value="500">Redondear a $500</option></select>
     <button onclick="ppAbrirNuevo()" class="bg-blue-600 text-white px-4 py-2 rounded-lg">＋ Producto</button>
-    <label class="bg-slate-700 text-white px-3 py-2 rounded-lg cursor-pointer text-sm" title="Cargar el archivo fotos_nyv.json con las fotos de la lista de Nuñez">📷 Cargar fotos<input type="file" accept=".json,application/json" class="hidden" onchange="ppImportarFotos(this.files[0]);this.value=''"></label>
+    <label class="bg-slate-700 text-white px-3 py-2 rounded-lg cursor-pointer text-sm" title="Cargar un archivo de fotos (por código de proveedor o por nombre de producto)">📷 Cargar fotos<input type="file" accept=".json,application/json" class="hidden" onchange="ppImportarFotos(this.files[0]);this.value=''"></label>
     <button id="btnAbrirBuscador" type="button" onclick="window.open(location.pathname+'?modo=buscador','_blank')" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm" title="Abrir solo el buscador en otra pestaña del navegador">🪟 Abrir buscador aparte</button>
    </div>
   </div>
@@ -6747,14 +6747,32 @@ document.addEventListener('paste',e=>{
 async function ppImportarFotos(file){
  if(!file)return;
  try{
-  const j=JSON.parse(await file.text());const fotos=j&&j.fotos;if(!fotos||typeof fotos!=='object')throw new Error('El archivo no tiene el formato esperado.');
+  const j=JSON.parse(await file.text());const fotos=j&&j.fotos,porNombre=j&&j.fotos_por_nombre;if((!fotos||typeof fotos!=='object')&&(!porNombre||typeof porNombre!=='object'))throw new Error('El archivo no tiene el formato esperado.');
   const nom=CATU.norm(j.proveedor||'');const provs=[...new Set(CAT.productos.map(x=>x.proveedor))];
   const prov=provs.find(p=>CATU.norm(p)===nom)||provs.find(p=>CATU.norm(p).indexOf(nom)===0||nom.indexOf(CATU.norm(p))===0);
   if(!prov)return alert('No encontré el proveedor "'+(j.proveedor||'')+'" en el catálogo. Importá primero su lista de precios.');
-  const claves=new Set(CAT.productos.filter(x=>x.proveedor===prov).map(x=>x.clave));
-  const filas=Object.entries(fotos).map(([cod,img])=>({proveedor:prov,clave:'c:'+String(cod).trim().toUpperCase(),img,fuente:'lista',updated_at:new Date().toISOString()})).filter(r=>claves.has(r.clave));
+  const delProv=CAT.productos.filter(x=>x.proveedor===prov);
+  const claves=new Set(delProv.map(x=>x.clave));
+  let filas,total,detalle='';
+  if(porNombre){
+   // Emparejar por nombre: primero igual (normalizado), después sin espacios ni signos.
+   const suelto=t=>CATU.norm(t).replace(/[^a-z0-9]/g,'');
+   const exacto=new Map(),flojo=new Map();
+   Object.entries(porNombre).forEach(([nom,img])=>{const a=CATU.norm(nom),b=suelto(nom);if(!exacto.has(a))exacto.set(a,img);if(b&&!flojo.has(b))flojo.set(b,img)});
+   const usadas=new Set(),sin=[];filas=[];
+   delProv.forEach(x=>{
+    const a=CATU.norm(x.producto),b=suelto(x.producto);
+    const img=exacto.get(a)||flojo.get(b);
+    if(img){filas.push({proveedor:prov,clave:x.clave,img,fuente:'pagina',updated_at:new Date().toISOString()});usadas.add(exacto.has(a)?'e'+a:'f'+b)}else sin.push(x.producto);
+   });
+   total=Object.keys(porNombre).length;
+   detalle=`\nProductos de tu lista sin foto: ${sin.length} de ${delProv.length}.`+(sin.length?'\nEjemplos: '+sin.slice(0,6).join(' · '):'');
+  }else{
+   filas=Object.entries(fotos).map(([cod,img])=>({proveedor:prov,clave:'c:'+String(cod).trim().toUpperCase(),img,fuente:'lista',updated_at:new Date().toISOString()})).filter(r=>claves.has(r.clave));
+   total=Object.keys(fotos).length;
+  }
   if(!filas.length)return alert('Ninguna foto del archivo coincide con productos de '+prov+'.');
-  if(!confirm(`Se van a cargar ${filas.length} fotos de ${prov} (el archivo trae ${Object.keys(fotos).length}).\n\nLas que ya existían se reemplazan.`))return;
+  if(!confirm(`Se van a cargar ${filas.length} fotos de ${prov} (el archivo trae ${total}).${detalle}\n\nLas que ya existían se reemplazan.`))return;
   for(let i=0;i<filas.length;i+=40){
    ppToast(`Subiendo fotos… ${Math.min(i+40,filas.length)} de ${filas.length}`,'ok',2500);
    const {error}=await supabaseClient.from('catalogo_imagenes').upsert(filas.slice(i,i+40),{onConflict:'proveedor,clave'});if(error)throw error;
