@@ -1139,11 +1139,11 @@ html body .item-operativo .small{color:var(--acc-tx)}
  <div class="card p-5"><h2 class="text-xl font-bold mb-4">🛒 Nueva venta</h2>
   <div class="v-grupo"><span class="small text-slate-400 font-semibold uppercase">Cliente</span>
   <div class="grid md:grid-cols-4 gap-3 mt-1">
+   <div class="campo-clave"><label class="small block mb-1">CUIT / CUIL / DNI</label><div class="flex gap-1"><input id="vDocumento" inputmode="numeric" onkeydown="if(event.key==='Enter'){event.preventDefault();buscarClienteVenta()}" oninput="vDocMsgLimpiar()" class="border p-2 rounded-lg flex-1 min-w-0" placeholder="Solo números"><button type="button" id="vBtnBuscarDoc" onclick="buscarClienteVenta()" title="Buscar por CUIT/DNI en ARCA y en tus clientes" aria-label="Buscar" class="bg-slate-700 text-white px-3 rounded-lg" style="flex:none">🔎</button></div></div>
    <div class="campo-clave"><label class="small block mb-1">Nombre</label><input id="vCliente" class="border p-2 rounded-lg w-full" placeholder="Nombre y apellido"></div>
    <div class="campo-clave"><label class="small block mb-1">WhatsApp</label><input id="vTelefono" class="border p-2 rounded-lg w-full" placeholder="Ej: 3416123456"></div>
    <div class="campo-clave"><label class="small block mb-1">Email</label><input id="vEmail" type="email" class="border p-2 rounded-lg w-full" placeholder="correo@ejemplo.com"></div>
-   <div class="campo-clave"><label class="small block mb-1">CUIT / CUIL / DNI</label><input id="vDocumento" class="border p-2 rounded-lg w-full" placeholder="Opcional"></div>
-  </div></div>
+  </div><div id="vDocMsg" class="small mt-2" style="display:none"></div></div>
   <div class="v-grupo mt-4"><span class="small text-slate-400 font-semibold uppercase">Bicicleta</span>
   <div class="grid md:grid-cols-4 gap-3 mt-1">
    <div class="campo-clave"><label class="small text-slate-500 block mb-1">Marca de bicicleta</label><div class="flex gap-1"><select id="vMarca" onchange="cambiarMarcaVenta()" class="border p-2 rounded-lg flex-1"><option value="">— Elegir marca —</option></select><button type="button" onclick="abrirGestionMarcasModelos()" title="Gestionar marcas y modelos" class="bg-slate-700 text-white px-3 rounded-lg">⚙️</button></div><input id="vMarcaManual" oninput="llenarVariantesVenta()" class="hidden border p-2 rounded-lg w-full mt-1" placeholder="Escribir marca manualmente"></div>
@@ -1202,7 +1202,7 @@ html body .item-operativo .small{color:var(--acc-tx)}
  <div class="card p-5">
   <div class="flex flex-col md:flex-row justify-between gap-3 items-start md:items-center">
    <div><h2 class="text-xl font-bold">💰 Caja y Finanzas</h2><p class="text-sm text-slate-500">Ingresos, egresos, medios de pago, transferencias y arqueos.</p></div>
-   <div class="flex flex-wrap gap-2"><button onclick="abrirGestionConceptos()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">⚙️ Conceptos</button><button onclick="abrirArqueo()" class="bg-slate-800 text-white px-4 py-2 rounded-lg">🧾 Arqueo de caja</button></div>
+   <div class="flex flex-wrap gap-2"><button onclick="abrirGestionConceptos()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">⚙️ Conceptos</button><button onclick="cajaEtqAbrir()" title="Elegir qué tarjetas se ven y cómo se llaman" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">🏷️ Tarjetas</button><button onclick="abrirArqueo()" class="bg-slate-800 text-white px-4 py-2 rounded-lg">🧾 Arqueo de caja</button></div>
   </div>
   <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mt-4">
    <div class="bg-green-200 p-3 rounded-lg"><span class="small">Entradas</span><div id="cEntradas" class="font-bold text-emerald-700">$0</div></div>
@@ -1311,11 +1311,11 @@ html body .item-operativo .small{color:var(--acc-tx)}
   <div class="card p-4"><div class="small">Proveedor principal</div><div id="kpiProveedorTop" class="font-bold mt-1">—</div></div>
   <div class="card p-4"><div class="small">Ticket promedio</div><div id="kpiComprasTicket" class="text-2xl font-bold money">$0</div></div>
  </div>
+ <div class="card p-4 overflow-x-auto"><h3 class="font-semibold mb-1">🏭 Proveedores</h3><div id="finpResumen" class="small mb-3"></div><div id="listaProveedores"></div></div>
  <div class="card p-4">
   <div class="flex flex-col md:flex-row justify-between gap-3 mb-3"><div><h3 class="font-semibold">📊 Compras por proveedor</h3><div class="small">Participación sobre las compras del período</div></div><select id="filtroComprasPeriodo" onchange="renderCompras()" class="border p-2 rounded-lg"><option value="mes">Este mes</option><option value="anio">Este año</option><option value="todo">Todo el historial</option></select></div>
   <div id="barrasComprasProveedor" class="space-y-3"></div>
  </div>
- <div class="card p-4 overflow-x-auto"><h3 class="font-semibold mb-1">🏭 Proveedores</h3><div id="finpResumen" class="small mb-3"></div><div id="listaProveedores"></div></div>
  <div class="card p-4"><div class="flex flex-col md:flex-row justify-between gap-2 mb-3"><h3 class="font-semibold">🧾 Compras recientes</h3><input id="buscarCompras" oninput="renderCompras()" class="border p-2 rounded-lg text-sm" placeholder="Buscar proveedor o producto"></div><div id="listaCompras"></div></div>
 </section>
 
@@ -3985,6 +3985,7 @@ function finRender(){
   <div class="flex justify-between items-start gap-1"><span class="small font-semibold">${esc(c.nombre)}</span>${admin&&!c.provisoria?`<button onclick="finAbrirCuenta(${c.id})" class="small text-slate-400" title="Editar cuenta">✏️</button>`:''}</div>
   <div class="font-bold text-lg ${c.disponible<0?'text-rose-600':''}">${money(c.disponible)}</div>
   ${c.aAcreditar>0?`<div class="small text-sky-700">⏳ A acreditar ${money(c.aAcreditar)}</div>`:''}
+  ${chqLineaCuenta(c.id)}
   ${c.provisoria?'<div class="small text-amber-800">Histórico sin cuenta. Ajustalo a $0 cuando cargues los saldos reales.</div>':''}
  </div>`).join('');
  box.innerHTML=`<div class="card p-5">
@@ -3994,7 +3995,7 @@ function finRender(){
   </div>
   <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">${tarj}
    <div class="rounded-lg p-3 bg-emerald-50 border border-emerald-200"><span class="small font-semibold">Total disponible</span><div class="font-bold text-lg text-emerald-700">${money(tot)}</div>${pend>0?`<div class="small text-sky-700">⏳ A acreditar ${money(pend)}</div>`:''}</div>
-  </div></div>`;
+  </div>${chqProyeccionHTML(act)}</div>`;
 }
 function finCeldaCuenta(m){
  if(!FIN.cargado||!m.cuentaId)return '';
@@ -4171,7 +4172,7 @@ async function finpCargar(){
 }
 function finpPagadoDe(pagoId){return FIN2.imps.filter(x=>String(x.pagoId)===String(pagoId)).reduce((a,x)=>a+x.monto,0)}
 function finpLibreDe(pg){return pg.anulado?0:finpR(pg.monto-finpPagadoDe(pg.id))}
-function finpChipCompra(c){
+function finpChipCompra0(c){
  if(!FIN2.ok||c.legacy)return '';
  const x=FIN2.compras[String(c.id)];if(!x)return '';
  if(x.estado==='pagada')return '<span class="fp-chip fp-ok">pagada</span>';
@@ -4406,12 +4407,361 @@ function abrirFichaProveedor(id){
   const dueno=finpDueno();
   const pend=finpFacturasPend(p.id);
   const pagos=FIN2.pagos.filter(g=>String(g.provId)===String(p.id)).slice(0,30);
-  fin=`<div class="grid grid-cols-3 gap-2"><div class="p-3 rounded-lg ${k.deuda>0?'bg-rose-50':'bg-slate-50'}"><span class="small">Le debés</span><div class="font-bold money">${money(k.deuda)}</div></div><div class="p-3 rounded-lg ${k.aFavor>0?'bg-emerald-50':'bg-slate-50'}"><span class="small">A tu favor</span><div class="font-bold money">${money(k.aFavor)}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Sin confirmar</span><div class="font-bold money">${money(k.montoSinConf)}</div></div></div>
-  ${dueno?`<div class="flex flex-wrap gap-2"><button type="button" onclick="finpAbrirPagar(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💸 Pagar</button><button type="button" onclick="finpAbrirDeudaPrevia(${p.id})" class="bg-slate-600 text-white px-3 py-2 rounded-lg text-sm">📝 Deuda anterior${k.siPend>0?' ('+money(k.siPend)+')':''}</button>${k.sinConf>0?`<button type="button" onclick="finpWhatsPagos(${p.id})" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm">📲 Pedir confirmación</button>`:''}</div>`:''}
-  ${(pend.length||k.siPend>0)?`<div><b>Pendiente de pago</b><div class="mt-1 max-h-48 overflow-auto">${k.siPend>0?`<div class="border-b py-2 flex justify-between gap-2 text-sm"><span>Deuda anterior al sistema</span><b class="money">${money(k.siPend)}</b></div>`:''}${pend.map(f=>`<div class="border-b py-2 flex justify-between gap-2 text-sm items-center"><span>${f.fecha?finpFechaCorta(String(f.fecha).slice(0,10)):''} · ${esc(String(f.producto).slice(0,34))}${f.comprobante?' · '+esc(f.comprobante):''}<br><span class="small">${f.estado==='parcial'?'pago parcial · ':''}hace ${f.dias||0} día(s)</span></span><span class="text-right"><b class="money">${money(f.saldo)}</b>${dueno?`<br><button type="button" onclick="finpAbrirPagar(${p.id},${f.id})" class="text-blue-600 text-xs">Pagar</button>${k.aFavor>0?` <button type="button" onclick="finpUsarSaldo(${p.id},${f.id})" class="text-emerald-700 text-xs">Usar saldo a favor</button>`:''}`:''}</span></div>`).join('')}</div></div>`:''}
-  <div><b>Pagos</b><div class="mt-1 max-h-56 overflow-auto">${pagos.map(g=>{const libre=finpLibreDe(g);const tipo=g.origen==='directo'?'Cliente pagó directo':g.origen==='regularizacion'?'Regularización':'Pago desde '+esc(g.medio||'cuenta');return `<div class="border-b py-2 flex justify-between gap-2 text-sm items-center ${g.anulado?'opacity-50':''}"><span>${finpFechaCorta(g.fecha)} · ${tipo}${g.ref?' · ref: '+esc(g.ref):''}${g.anulado?' · <b>anulado</b>':''}<br>${g.origen==='directo'&&!g.anulado?`<span class="fp-chip ${g.estado==='confirmado'?'fp-ok':(finpDias(g.fecha)>7?'fp-bad':'fp-warn')}">${g.estado==='confirmado'?'confirmado':'sin confirmar · hace '+finpDias(g.fecha)+' d'}</span>`:''}${libre>0?`<span class="fp-chip fp-ok">${money(libre)} a favor</span>`:''}</span><span class="text-right"><b class="money">${money(g.monto)}</b>${dueno&&!g.anulado?`<br>${g.origen==='directo'?`<button type="button" onclick="finpConfirmar(${g.id},${p.id},${g.estado==='confirmado'?'false':'true'})" class="text-emerald-700 text-xs">${g.estado==='confirmado'?'Desmarcar confirmación':'✓ Marcar confirmado'}</button> · `:''}<button type="button" onclick="finpAnular(${g.id},${p.id})" class="text-rose-600 text-xs">Anular</button>`:''}</span></div>`}).join('')||'<div class="text-slate-400 text-sm">Todavía no hay pagos cargados.</div>'}</div></div>`;
+  fin=`<div class="grid ${chqTileFicha(p.id)?'grid-cols-2':'grid-cols-3'} gap-2"><div class="p-3 rounded-lg ${k.deuda>0?'bg-rose-50':'bg-slate-50'}"><span class="small">Le debés</span><div class="font-bold money">${money(k.deuda)}</div></div><div class="p-3 rounded-lg ${k.aFavor>0?'bg-emerald-50':'bg-slate-50'}"><span class="small">A tu favor</span><div class="font-bold money">${money(k.aFavor)}</div></div>${chqTileFicha(p.id)}<div class="p-3 rounded-lg bg-slate-50"><span class="small">Sin confirmar</span><div class="font-bold money">${money(k.montoSinConf)}</div></div></div>
+  ${dueno?`<div class="flex flex-wrap gap-2"><button type="button" onclick="finpAbrirPagar(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💸 Pagar</button><button type="button" onclick="chqAbrirEmitir(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💳 Pagar con cheques</button><button type="button" onclick="finpAbrirDeudaPrevia(${p.id})" class="bg-slate-600 text-white px-3 py-2 rounded-lg text-sm">📝 Deuda anterior${k.siPend>0?' ('+money(k.siPend)+')':''}</button>${k.sinConf>0?`<button type="button" onclick="finpWhatsPagos(${p.id})" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm">📲 Pedir confirmación</button>`:''}</div>`:''}
+  ${(pend.length||k.siPend>0)?`<div><b>Pendiente de pago</b><div class="mt-1 max-h-48 overflow-auto">${k.siPend>0?`<div class="border-b py-2 flex justify-between gap-2 text-sm"><span>Deuda anterior al sistema</span><b class="money">${money(k.siPend)}</b></div>`:''}${pend.map(f=>`<div class="border-b py-2 flex justify-between gap-2 text-sm items-center"><span>${f.fecha?finpFechaCorta(String(f.fecha).slice(0,10)):''} · ${esc(String(f.producto).slice(0,34))}${f.comprobante?' · '+esc(f.comprobante):''}<br><span class="small">${f.estado==='parcial'?'pago parcial · ':''}hace ${f.dias||0} día(s)${chqComprometido(f.id)>0?` · <b>cheques emitidos ${money(chqComprometido(f.id))}</b>`:''}</span></span><span class="text-right"><b class="money">${money(f.saldo)}</b>${dueno?`<br><button type="button" onclick="finpAbrirPagar(${p.id},${f.id})" class="text-blue-600 text-xs">Pagar</button>${k.aFavor>0?` <button type="button" onclick="finpUsarSaldo(${p.id},${f.id})" class="text-emerald-700 text-xs">Usar saldo a favor</button>`:''}`:''}</span></div>`).join('')}</div></div>`:''}
+  ${chqFichaHTML(p,dueno)}<div><b>Pagos</b><div class="mt-1 max-h-56 overflow-auto">${pagos.map(g=>{const libre=finpLibreDe(g);const tipo=g.origen==='cheque'?esc(g.ref||'Cheque'):g.origen==='directo'?'Cliente pagó directo':g.origen==='regularizacion'?'Regularización':'Pago desde '+esc(g.medio||'cuenta');return `<div class="border-b py-2 flex justify-between gap-2 text-sm items-center ${g.anulado?'opacity-50':''}"><span>${finpFechaCorta(g.fecha)} · ${tipo}${g.ref&&g.origen!=='cheque'?' · ref: '+esc(g.ref):''}${g.anulado?' · <b>anulado</b>':''}<br>${g.origen==='directo'&&!g.anulado?`<span class="fp-chip ${g.estado==='confirmado'?'fp-ok':(finpDias(g.fecha)>7?'fp-bad':'fp-warn')}">${g.estado==='confirmado'?'confirmado':'sin confirmar · hace '+finpDias(g.fecha)+' d'}</span>`:''}${libre>0?`<span class="fp-chip fp-ok">${money(libre)} a favor</span>`:''}</span><span class="text-right"><b class="money">${money(g.monto)}</b>${dueno&&!g.anulado?`<br>${g.origen==='directo'?`<button type="button" onclick="finpConfirmar(${g.id},${p.id},${g.estado==='confirmado'?'false':'true'})" class="text-emerald-700 text-xs">${g.estado==='confirmado'?'Desmarcar confirmación':'✓ Marcar confirmado'}</button> · `:''}${g.origen==='cheque'?'<span class="small">se maneja desde el cheque</span>':`<button type="button" onclick="finpAnular(${g.id},${p.id})" class="text-rose-600 text-xs">Anular</button>`}`:''}</span></div>`}).join('')||'<div class="text-slate-400 text-sm">Todavía no hay pagos cargados.</div>'}</div></div>`;
  }
  abrirModal(`🏭 ${esc(p.nombre)}`,`<div class="space-y-4">${fin}<div class="grid grid-cols-2 gap-2"><div class="p-3 rounded-lg bg-slate-50"><span class="small">Total histórico</span><div class="font-bold money">${money(total)}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Compras</span><div class="font-bold">${cs.length}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Unidades</span><div class="font-bold">${un}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Última compra</span><div class="font-bold">${ult?fecha(ult.fecha):'—'}</div></div></div><div><b>Contacto</b><div class="small mt-1">${esc(p.contacto||'Sin contacto cargado')}${p.cuit?' · CUIT '+esc(p.cuit):''}</div></div><div><b>Compras</b><div class="mt-2 max-h-72 overflow-auto">${movs||'<div class="text-slate-400">Sin compras registradas.</div>'}</div></div></div>`);
+}
+
+/* ---- FINANZAS F3: cheques emitidos vinculados a proveedor, factura y cuenta ---- */
+var CHQ3={filas:[],modo:'varios',preCompra:null,ultimaCuenta:null,enviando:false,volverA:null};
+function chqVisible(){return typeof puede==='function'&&puede('gastos')&&Array.isArray(state.cheques)}
+function chqVinc(c){return !!c&&c.tipo==='emitido'&&c.provId!=null&&c.cuentaId!=null}
+function chqPend(c){return chqVinc(c)&&c.estado==='pendiente'}
+function chqDeProv(provId){return (state.cheques||[]).filter(c=>chqVinc(c)&&String(c.provId)===String(provId))}
+function chqDeCompra(compraId){return (state.cheques||[]).filter(c=>chqVinc(c)&&c.compraId!=null&&String(c.compraId)===String(compraId))}
+function chqSuma(l){return finpR(l.reduce((a,c)=>a+(Number(c.importe)||0),0))}
+function chqComprometido(compraId){return chqSuma(chqDeCompra(compraId).filter(c=>c.estado==='pendiente'&&c.baja==='debito'))}
+function chqPorDebitar(compraId){return chqSuma(chqDeCompra(compraId).filter(c=>c.estado==='pendiente'))}
+function chqCuentaNombre(id){const c=(FIN.cuentas||[]).find(x=>String(x.id)===String(id));return c?c.nombre:''}
+function chqCuentasBanco(){return (FIN.cuentas||[]).filter(c=>c.activa&&!c.provisoria&&c.tipo==='Banco').sort((a,b)=>a.orden-b.orden)}
+function chqCompraTxt(compraId){const k=(state.compras||[]).find(x=>String(x.id)===String(compraId));if(!k)return 'Factura';return (k.comprobante?k.comprobante+' · ':'')+String(k.producto||'Compra').slice(0,30)}
+function chqQueTxt(c){return c.compraId!=null?chqCompraTxt(c.compraId):(c.imput==='auto'?'Deuda más vieja':'A cuenta')}
+function chqPosicion(c){
+ if(c.compraId==null)return '';
+ const l=chqDeCompra(c.compraId).filter(x=>x.estado!=='rechazado').sort((a,b)=>String(a.pago).localeCompare(String(b.pago))||String(a.numero).localeCompare(String(b.numero)));
+ const i=l.findIndex(x=>x.id===c.id);return i>=0&&l.length>1?`cheque ${i+1} de ${l.length}`:'';
+}
+function chqLineaVinc(c){return [esc(chqQueTxt(c)),chqPosicion(c),c.baja==='emision'?'la deuda bajó al emitir':'la deuda baja al debitarse'].filter(Boolean).join(' · ')}
+function chqFechaMas(f,n,unidad){
+ const m=String(f||'').match(/^(\d{4})-(\d\d)-(\d\d)/);if(!m)return '';
+ let y=+m[1],mo=+m[2]-1,d=+m[3];
+ if(unidad==='meses'){const t=mo+n;y+=Math.floor(t/12);mo=((t%12)+12)%12;d=Math.min(d,new Date(Date.UTC(y,mo+1,0)).getUTCDate());return `${y}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`}
+ return new Date(Date.UTC(y,mo,d+n)).toISOString().slice(0,10);
+}
+function chqNumeroMas(base,i){const s=String(base||'').trim();if(!s)return '';if(/^\d+$/.test(s)){try{return (BigInt(s)+BigInt(i)).toString().padStart(s.length,'0')}catch(_){return s}}return s}
+async function chqRefrescar(){
+ try{await Promise.all([cargarSupabase(true,['compras','caja']),chequesCargar()])}catch(_){}
+ try{await finCargar()}catch(_){}
+ try{gastosActualizarBadge();if(tabActual==='gastos')gastosRender()}catch(_){}
+}
+function chqErr(e){const m=String(e&&e.message||e);return /Could not find the function|does not exist|PGRST202|42883/i.test(m)?'Falta correr migracion_finanzas_f3.sql en Supabase.':m}
+
+/* ---- emitir cheques (varios de una vez o de a uno) ---- */
+function chqAbrirEmitir(provId,compraId){
+ if(!finpDueno())return alert('Solo el dueño puede emitir cheques.');
+ if(!FIN2.ok)return alert('Primero tiene que correr la migración de la Fase 2 (proveedores con saldo).');
+ const bancos=chqCuentasBanco();
+ if(!bancos.length)return alert('Primero tiene que haber una cuenta bancaria cargada en Caja > Cuentas (Galicia, BBVA, etc.).');
+ const provs=(state.proveedores||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es'));
+ if(!provs.length)return alert('Primero cargá el proveedor.');
+ CHQ3.filas=[];CHQ3.modo='varios';CHQ3.preCompra=compraId||null;
+ const cta=bancos.some(b=>String(b.id)===String(CHQ3.ultimaCuenta))?CHQ3.ultimaCuenta:bancos[0].id,hoy=fechaLocalHoy();
+ abrirModal('💳 Pagar con cheques',`<div class="space-y-3">
+  <div><label class="small">Proveedor</label><select id="cqProv" class="border p-2 rounded w-full" onchange="chqCambiarProv()">${provs.map(p=>`<option value="${p.id}" ${String(p.id)===String(provId)?'selected':''}>${esc(p.nombre)}</option>`).join('')}</select></div>
+  <div><label class="small">¿Qué paga?</label><select id="cqQue" class="border p-2 rounded w-full" onchange="chqCambiarQue()"></select><div id="cqQueInfo" class="small mt-1"></div></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small">Se debita de</label><select id="cqCuenta" class="border p-2 rounded w-full">${bancos.map(b=>`<option value="${b.id}" ${String(b.id)===String(cta)?'selected':''}>${esc(b.nombre)}</option>`).join('')}</select></div><div><label class="small">Fecha de emisión</label><input id="cqEmi" type="date" value="${hoy}" class="border p-2 rounded w-full" onchange="chqLeer()"></div></div>
+  <div class="border rounded-lg p-3 space-y-1"><div class="font-semibold text-sm">¿Cuándo baja la deuda con el proveedor?</div>
+   <label class="flex gap-2 text-sm"><input type="radio" name="cqBaja" value="emision" checked style="flex:none;margin-top:4px"><span><b>Al emitir.</b> Para el proveedor la factura ya está paga. La plata sale de la cuenta cuando cada cheque se debite.</span></label>
+   <label class="flex gap-2 text-sm"><input type="radio" name="cqBaja" value="debito" style="flex:none;margin-top:4px"><span><b>Al debitarse.</b> La deuda sigue hasta que cada cheque se debite.</span></label></div>
+  <div class="border rounded-lg p-3 space-y-2">
+   <div class="flex gap-4 text-sm"><label class="flex gap-1 items-center"><input type="radio" name="cqModo" value="varios" checked onchange="chqModo()"> Varios de una vez</label><label class="flex gap-1 items-center"><input type="radio" name="cqModo" value="uno" onchange="chqModo()"> De a uno</label></div>
+   <div id="cqGen" class="space-y-2"><div class="grid grid-cols-2 gap-2">
+    <div><label class="small">Cantidad de cheques</label><input id="cqN" type="number" min="1" max="36" value="3" class="border p-2 rounded w-full"></div>
+    <div><label class="small">Importe total</label><input id="cqTotal" type="number" min="0" step="0.01" class="border p-2 rounded w-full"></div>
+    <div><label class="small">Primer vencimiento</label><input id="cqPrim" type="date" value="${chqFechaMas(hoy,30,'dias')}" class="border p-2 rounded w-full"></div>
+    <div><label class="small">Cada</label><div class="flex gap-1"><input id="cqCada" type="number" min="1" value="30" class="border p-2 rounded" style="width:5rem"><select id="cqUni" class="border p-2 rounded flex-1"><option value="dias">días</option><option value="meses">meses</option></select></div></div>
+    <div class="col-span-2"><label class="small">N° del primer cheque (los demás siguen la numeración)</label><input id="cqNum" class="border p-2 rounded w-full" placeholder="Ej: 00012841"></div></div>
+    <button type="button" onclick="chqGenerar()" class="border px-3 py-2 rounded-lg text-sm w-full">Generar cheques</button></div>
+   <div id="cqFilas"></div>
+   <button type="button" onclick="chqAgregarFila()" class="text-sm text-blue-600">➕ Agregar otro cheque</button>
+   <div id="cqResumen" class="small"></div></div>
+  <div><label class="small">Notas (opcional)</label><input id="cqNotas" class="border p-2 rounded w-full"></div>
+  <button id="cqBtn" type="button" onclick="chqEmitir()" class="bg-blue-600 text-white px-4 py-2 rounded w-full font-semibold">Emitir cheques</button></div>`);
+ chqCambiarProv();
+}
+function chqCambiarProv(){
+ const provId=document.getElementById('cqProv')?.value;const sel=document.getElementById('cqQue');if(!sel)return;
+ const fs=finpFacturasPend(provId).map(f=>({...f,disp:finpR(f.saldo-chqComprometido(f.id))})).filter(f=>f.disp>0);
+ const p=finpProv(provId)||{deuda:0};
+ sel.innerHTML=fs.map(f=>`<option value="c:${f.id}" data-disp="${f.disp}">${esc(String(f.producto).slice(0,26))}${f.comprobante?' · '+esc(f.comprobante):''} · por cubrir ${money(f.disp)}${f.fecha?' · '+finpFechaCorta(String(f.fecha).slice(0,10)):''}</option>`).join('')
+  +`<option value="auto" data-disp="${p.deuda>0?p.deuda:0}">A la deuda más vieja${p.deuda>0?' (debés '+money(p.deuda)+')':''}</option><option value="anticipo" data-disp="0">A cuenta (queda como saldo a favor)</option>`;
+ const pre=CHQ3.preCompra&&fs.some(f=>String(f.id)===String(CHQ3.preCompra))?'c:'+CHQ3.preCompra:null;
+ if(pre)sel.value=pre;
+ CHQ3.preCompra=null;
+ chqCambiarQue();
+}
+function chqCambiarQue(){
+ const sel=document.getElementById('cqQue');if(!sel)return;
+ const op=sel.options[sel.selectedIndex],disp=op?+op.dataset.disp||0:0,q=sel.value;
+ const t=document.getElementById('cqTotal');if(t)t.value=disp>0?disp:'';
+ const info=document.getElementById('cqQueInfo');
+ if(info)info.textContent=q.startsWith('c:')?'Cada cheque se aplica a esta factura. Podés usar varios cheques con distintas fechas.':q==='auto'?'Se aplica a lo más viejo que le debés (incluye la deuda anterior al sistema).':'No hay una factura puntual: el pago queda como saldo a favor del proveedor.';
+ CHQ3.filas=[];
+ if(CHQ3.modo==='varios'&&disp>0)chqGenerar(true);else{CHQ3.filas=[{n:'',f:chqFechaMas(document.getElementById('cqPrim')?.value||fechaLocalHoy(),0,'dias'),i:disp>0?disp:''}];chqRenderFilas()}
+}
+function chqModo(){
+ CHQ3.modo=document.querySelector('input[name="cqModo"]:checked')?.value||'varios';
+ const g=document.getElementById('cqGen');if(g)g.style.display=CHQ3.modo==='varios'?'':'none';
+ if(CHQ3.modo==='uno'){chqLeer();if(CHQ3.filas.length>1){const sel=document.getElementById('cqQue');const op=sel.options[sel.selectedIndex];const disp=+op.dataset.disp||0;CHQ3.filas=[{n:CHQ3.filas[0].n,f:CHQ3.filas[0].f,i:disp>0?disp:CHQ3.filas[0].i}];chqRenderFilas()}}
+}
+function chqGenerar(silencioso){
+ const n=Math.floor(+document.getElementById('cqN')?.value||0),total=finpR(document.getElementById('cqTotal')?.value),prim=document.getElementById('cqPrim')?.value,cada=Math.floor(+document.getElementById('cqCada')?.value||0),uni=document.getElementById('cqUni')?.value||'dias',base=(document.getElementById('cqNum')?.value||'').trim();
+ const falla=m=>{if(!silencioso)alert(m);return false};
+ if(!(n>=1&&n<=36))return falla('La cantidad de cheques tiene que estar entre 1 y 36.');
+ if(!(total>0))return falla('Poné el importe total a pagar con cheques.');
+ if(!prim)return falla('Poné la fecha del primer vencimiento.');
+ if(!(cada>=1)&&n>1)return falla('Poné cada cuánto vence el siguiente.');
+ const cada1=Math.floor(total/n*100)/100,filas=[];
+ for(let i=0;i<n;i++)filas.push({n:chqNumeroMas(base,i),f:chqFechaMas(prim,i*cada,uni),i:i<n-1?cada1:finpR(total-cada1*(n-1))});
+ CHQ3.filas=filas;chqRenderFilas();return true;
+}
+function chqRenderFilas(){
+ const box=document.getElementById('cqFilas');if(!box)return;
+ box.innerHTML=CHQ3.filas.map((x,i)=>`<div data-r="${i}" class="flex flex-wrap gap-2 items-center mb-1"><span class="small" style="width:1.2rem">${i+1}</span><input class="cq-n border p-1 rounded" style="width:7.5rem" placeholder="N° de cheque" value="${esc(x.n)}" oninput="chqLeer()"><input type="date" class="cq-f border p-1 rounded" style="width:9.5rem" value="${esc(x.f)}" oninput="chqLeer()"><input type="number" step="0.01" min="0" class="cq-i border p-1 rounded" style="width:8rem" placeholder="Importe" value="${esc(x.i)}" oninput="chqLeer()"><button type="button" onclick="chqQuitarFila(${i})" aria-label="Quitar cheque" style="color:#fb7185">✕</button></div>`).join('')||'<div class="small">Todavía no hay cheques. Usá “Generar cheques” o agregá uno.</div>';
+ chqResumen();
+}
+function chqLeer(){
+ CHQ3.filas=[...document.querySelectorAll('#cqFilas [data-r]')].map(r=>({n:r.querySelector('.cq-n').value.trim(),f:r.querySelector('.cq-f').value,i:r.querySelector('.cq-i').value}));
+ chqResumen();
+}
+function chqAgregarFila(){
+ chqLeer();
+ const sel=document.getElementById('cqQue'),op=sel&&sel.options[sel.selectedIndex],disp=op?+op.dataset.disp||0:0;
+ const cada=Math.floor(+document.getElementById('cqCada')?.value||30),uni=document.getElementById('cqUni')?.value||'dias';
+ const ult=CHQ3.filas[CHQ3.filas.length-1],tot=finpR(CHQ3.filas.reduce((a,x)=>a+(+x.i||0),0));
+ CHQ3.filas.push({n:ult?chqNumeroMas(ult.n,1):'',f:ult&&ult.f?chqFechaMas(ult.f,cada,uni):(document.getElementById('cqPrim')?.value||''),i:disp>tot?finpR(disp-tot):''});
+ chqRenderFilas();
+}
+function chqQuitarFila(i){chqLeer();CHQ3.filas.splice(i,1);chqRenderFilas()}
+function chqResumen(){
+ const el=document.getElementById('cqResumen');if(!el)return;
+ const n=CHQ3.filas.length,tot=finpR(CHQ3.filas.reduce((a,x)=>a+(+x.i||0),0));
+ const sel=document.getElementById('cqQue'),op=sel&&sel.options[sel.selectedIndex];
+ let t=`${n} cheque(s) · <b class="money">${money(tot)}</b>`;
+ if(sel&&sel.value.startsWith('c:')){const d=+op.dataset.disp||0;t+=tot>d+0.004?` · <b style="color:#fb7185">te pasás ${money(tot-d)} de lo que se debe de esa factura</b>`:Math.abs(tot-d)<=0.004?' · cubren toda la factura':` · quedan ${money(d-tot)} de la factura sin cubrir`}
+ el.innerHTML=t;
+}
+async function chqEmitir(){
+ if(CHQ3.enviando)return;
+ chqLeer();
+ const provId=+document.getElementById('cqProv')?.value,que=document.getElementById('cqQue')?.value||'',cuenta=+document.getElementById('cqCuenta')?.value;
+ const baja=document.querySelector('input[name="cqBaja"]:checked')?.value,emi=document.getElementById('cqEmi')?.value||fechaLocalHoy();
+ if(!provId)return alert('Elegí el proveedor.');
+ if(!cuenta)return alert('Elegí la cuenta de la que se debita.');
+ if(!CHQ3.filas.length)return alert('Cargá al menos un cheque.');
+ const cheques=[],vistos=new Set();
+ for(let k=0;k<CHQ3.filas.length;k++){
+  const x=CHQ3.filas[k],imp=finpR(x.i);
+  if(!(imp>0))return alert(`El cheque ${k+1} necesita un importe mayor a 0.`);
+  if(!x.f)return alert(`El cheque ${k+1} necesita fecha de pago.`);
+  if(x.f<emi)return alert(`El cheque ${k+1} vence antes de la fecha de emisión.`);
+  if(x.n){if(vistos.has(x.n))return alert(`Repetiste el cheque N° ${x.n}.`);vistos.add(x.n);
+   if((state.cheques||[]).some(c=>c.tipo==='emitido'&&String(c.cuentaId)===String(cuenta)&&String(c.numero)===x.n&&c.estado!=='rechazado'))return alert(`El cheque N° ${x.n} de ${chqCuentaNombre(cuenta)} ya está cargado.`)}
+  cheques.push({numero:x.n||null,importe:imp,fecha_pago:x.f,fecha_emision:emi});
+ }
+ const tot=chqSuma(cheques);
+ const sel=document.getElementById('cqQue'),op=sel.options[sel.selectedIndex];
+ if(que.startsWith('c:')&&tot>(+op.dataset.disp||0)+0.004)return alert('Los cheques suman más de lo que se debe de esa factura.');
+ CHQ3.enviando=true;const btn=document.getElementById('cqBtn');if(btn){btn.disabled=true;btn.textContent='⏳ Emitiendo...'}
+ try{
+  await rpc('crm_emitir_cheques_v1',{p_proveedor_id:provId,p_compra_id:que.startsWith('c:')?+que.slice(2):null,p_cuenta_id:cuenta,p_baja:baja,p_cheques:cheques,p_imputacion:que.startsWith('c:')?'compra':que,p_notas:(document.getElementById('cqNotas')?.value||'').trim()||null});
+  CHQ3.ultimaCuenta=cuenta;
+  await chqRefrescar();
+  alert(`Se emitieron ${cheques.length} cheque(s) por ${money(tot)}. ${baja==='emision'?'La deuda con el proveedor ya bajó.':'La deuda baja cuando cada cheque se debite.'}`);
+  abrirFichaProveedor(provId);
+ }catch(e){alert('No se emitieron los cheques.\n\n'+chqErr(e));if(btn){btn.disabled=false;btn.textContent='Emitir cheques'}}
+ finally{CHQ3.enviando=false}
+}
+
+/* ---- debitar / rechazar / reabrir / eliminar un cheque vinculado ---- */
+function chqAbrirAccion(id,a,volverA){
+ if(!finpDueno())return alert('Solo el dueño puede hacer esto.');
+ const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ CHQ3.volverA=volverA||null;
+ const hoy=fechaLocalHoy(),cta=chqCuentaNombre(c.cuentaId)||'la cuenta',prov=c.contra||'el proveedor';
+ const info=a==='debitado'
+  ?(c.baja==='emision'?`Sale ${money(c.importe)} de ${cta}. La deuda con ${esc(prov)} ya había bajado cuando emitiste el cheque.`:`Sale ${money(c.importe)} de ${cta} y recién ahora baja la deuda con ${esc(prov)}.`)
+  :(c.baja==='emision'?`La deuda con ${esc(prov)} vuelve a subir ${money(c.importe)} (se anula el pago). No se mueve ninguna cuenta.`:'No se mueve nada: la deuda no había bajado. El cheque deja de contar como cheque por debitar.');
+ abrirModal(a==='debitado'?'✅ Cheque debitado':'❌ Cheque rechazado',`<div class="space-y-3"><div><b>📤 ${c.numero?'N° '+esc(c.numero):'Cheque'} · ${esc(prov)}</b><div class="small">${money(c.importe)} · ${esc(cta)} · vence ${gFmt(c.pago)}<br>${chqLineaVinc(c)}</div></div>
+  <div><label class="small">${a==='debitado'?'Fecha en que se debitó':'Fecha'}</label><input id="cqaFecha" type="date" value="${hoy}" max="${hoy}" class="border p-2 rounded w-full"></div>
+  ${a==='rechazado'?'<div><label class="small">Motivo (opcional)</label><input id="cqaMotivo" class="border p-2 rounded w-full" placeholder="Ej: sin fondos, cheque mal librado"></div>':''}
+  <div class="p-3 rounded-lg bg-slate-50 text-sm">${info}</div>
+  <button id="cqaBtn" type="button" onclick="chqConfirmarAccion('${c.id}','${a}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full font-semibold">Confirmar</button></div>`);
+}
+async function chqVolver(){const v=CHQ3.volverA;CHQ3.volverA=null;if(v)abrirFichaProveedor(v);else cerrarModal()}
+async function chqConfirmarAccion(id,a){
+ const f=document.getElementById('cqaFecha')?.value||null;
+ if(f&&f>fechaLocalHoy())return alert('La fecha no puede ser futura.');
+ const btn=document.getElementById('cqaBtn');if(btn){btn.disabled=true;btn.textContent='⏳ Registrando...'}
+ try{
+  if(a==='debitado')await rpc('crm_cheque_debitar_v1',{p_cheque_id:id,p_fecha:f});
+  else await rpc('crm_cheque_rechazar_v1',{p_cheque_id:id,p_fecha:f,p_motivo:(document.getElementById('cqaMotivo')?.value||'').trim()||null});
+  await chqRefrescar();alert(a==='debitado'?'Cheque debitado y descontado de la cuenta.':'Cheque rechazado.');await chqVolver();
+ }catch(e){alert('No se pudo registrar.\n\n'+chqErr(e));if(btn){btn.disabled=false;btn.textContent='Confirmar'}}
+}
+async function chqReabrirVinc(id){
+ const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ if(!confirm(c.estado==='debitado'?'¿Volver este cheque a pendiente?\n\nSe compensa el débito en Caja con un movimiento inverso'+(c.baja==='debito'?' y la deuda con el proveedor vuelve a subir.':'.'):'¿Volver este cheque a pendiente?'+(c.baja==='emision'?'\n\nLa deuda con el proveedor vuelve a bajar.':'')))return;
+ try{await rpc('crm_cheque_reabrir_v1',{p_cheque_id:id});await chqRefrescar();cerrarModal();alert('Cheque pendiente de nuevo.')}catch(e){alert('No se pudo reabrir.\n\n'+chqErr(e))}
+}
+async function chqEliminarVinc(id){
+ const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ if(c.estado==='debitado')return alert('El cheque ya se debitó. Primero volvelo a pendiente y después eliminalo.');
+ if(!confirm('¿Eliminar este cheque?'+(c.estado==='pendiente'&&c.baja==='emision'?'\n\nLa deuda con el proveedor vuelve a subir.':'')))return;
+ try{await rpc('crm_cheque_eliminar_v1',{p_cheque_id:id});await chqRefrescar();cerrarModal();alert('Cheque eliminado.')}catch(e){alert('No se pudo eliminar.\n\n'+chqErr(e))}
+}
+function chqEditarVinc(c){
+ const dueno=finpDueno(),pos=chqPosicion(c);
+ abrirModal('✏️ Cheque '+(c.numero?'N° '+esc(c.numero):''),`<div class="space-y-3">
+  <div class="p-3 rounded-lg bg-slate-50 text-sm">📤 <b>${esc(c.contra)}</b> · <b class="money">${money(c.importe)}</b> · ${esc(chqCuentaNombre(c.cuentaId))}<br>${esc(chqQueTxt(c))}${pos?' · '+pos:''}<br><span class="small">${c.baja==='emision'?'La deuda bajó al emitir.':'La deuda baja al debitarse.'} Estado: ${esc(chequeEstado(c).txt)}</span></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small">N° de cheque</label><input id="cqeNum" class="border p-2 rounded w-full" value="${esc(c.numero||'')}"></div><div><label class="small">Fecha de pago</label><input id="cqeFecha" type="date" class="border p-2 rounded w-full" value="${esc(c.pago)}"></div></div>
+  <div><label class="small">Notas</label><textarea id="cqeNotas" rows="2" class="border p-2 rounded w-full">${esc(c.notas||'')}</textarea></div>
+  <div class="grid grid-cols-${dueno?2:1} gap-2"><button type="button" onclick="chqGuardarVinc('${c.id}')" class="bg-blue-600 text-white px-4 py-2 rounded font-semibold">Guardar</button>${dueno?`<button type="button" onclick="chqEliminarVinc('${c.id}')" class="bg-rose-700 text-white px-4 py-2 rounded font-semibold">🗑️ Eliminar</button>`:''}</div>
+  ${dueno&&c.estado!=='pendiente'?`<button type="button" onclick="chqReabrirVinc('${c.id}')" class="border px-4 py-2 rounded w-full font-semibold">↩ Volver a pendiente</button>`:''}
+  <div class="small">Para cambiar el importe, la factura o la cuenta: eliminá el cheque y emitilo de nuevo.</div></div>`);
+}
+async function chqGuardarVinc(id){
+ const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ const num=(document.getElementById('cqeNum')?.value||'').trim(),f=document.getElementById('cqeFecha')?.value,notas=(document.getElementById('cqeNotas')?.value||'').trim();
+ if(!f)return alert('Poné la fecha de pago.');
+ if(c.emision&&f<c.emision)return alert('La fecha de pago no puede ser anterior a la de emisión.');
+ if(num&&(state.cheques||[]).some(x=>x.id!==c.id&&x.tipo==='emitido'&&String(x.cuentaId)===String(c.cuentaId)&&String(x.numero)===num&&x.estado!=='rechazado'))return alert(`El cheque N° ${num} de ${chqCuentaNombre(c.cuentaId)} ya está cargado.`);
+ try{await dbUpdate('cheques',c.id,{numero:num||null,fecha_pago:f,notas:notas||null});await chqRefrescar();cerrarModal()}catch(e){alert('No se pudo guardar: '+(e&&e.message||e))}
+}
+
+/* ---- ficha del proveedor: cheques emitidos ---- */
+function chqTileFicha(provId){
+ if(!chqVisible())return '';
+ const pd=chqDeProv(provId).filter(c=>c.estado==='pendiente').sort((a,b)=>String(a.pago).localeCompare(String(b.pago)));
+ return `<div class="p-3 rounded-lg ${pd.length?'bg-amber-50':'bg-slate-50'}"><span class="small">Cheques por debitar</span><div class="font-bold money">${money(chqSuma(pd))}</div>${pd.length?`<div class="small">${pd.length} · el próximo vence ${finpFechaCorta(pd[0].pago)}</div>`:''}</div>`;
+}
+function chqFichaHTML(p,dueno){
+ if(!chqVisible())return '';
+ const l=chqDeProv(p.id);if(!l.length)return '';
+ const ord=l.slice().sort((a,b)=>{const pa=a.estado==='pendiente'?0:1,pb=b.estado==='pendiente'?0:1;return pa-pb||(pa===0?String(a.pago).localeCompare(String(b.pago)):String(b.pago).localeCompare(String(a.pago)))}).slice(0,40);
+ return `<div><b>Cheques emitidos</b><div class="mt-1 max-h-72 overflow-auto">${ord.map(c=>{
+  const e=chequeEstado(c),cls=c.estado==='debitado'?'fp-ok':c.estado==='rechazado'?'fp-bad':(e.nivel==='rojo'?'fp-bad':e.nivel==='ambar'?'fp-warn':'');
+  return `<div class="border-b py-2 flex justify-between gap-2 text-sm items-center ${c.estado==='rechazado'?'':''}"><span>${c.numero?'N° '+esc(c.numero):'Cheque'} · vence ${finpFechaCorta(c.pago)} · ${esc(chqCuentaNombre(c.cuentaId))}<br><span class="small">${chqLineaVinc(c)}</span><br><span class="fp-chip ${cls}">${esc(e.txt)}</span></span><span class="text-right"><b class="money">${money(c.importe)}</b>${dueno&&c.estado==='pendiente'?`<br><button type="button" onclick="chqAbrirAccion('${c.id}','debitado',${p.id})" class="text-emerald-700 text-xs">✅ Debitado</button> · <button type="button" onclick="chqAbrirAccion('${c.id}','rechazado',${p.id})" class="text-rose-600 text-xs">❌ Rechazado</button>`:''}</span></div>`}).join('')}</div></div>`;
+}
+function chqChipCompra(c){
+ if(!chqVisible()||!FIN2.ok||c.legacy)return '';
+ const pd=chqPorDebitar(c.id);if(!(pd>0))return '';
+ return `<span class="fp-chip fp-warn">cheques por debitar ${money(pd)}</span>`;
+}
+function finpChipCompra(c){return finpChipCompra0(c)+chqChipCompra(c)}
+
+/* ---- Caja: cheques por debitar y saldo proyectado de cada cuenta ---- */
+function chqLineaCuenta(cuentaId){
+ if(!chqVisible())return '';
+ const m=state.cheques.filter(c=>chqPend(c)&&String(c.cuentaId)===String(cuentaId));if(!m.length)return '';
+ return `<div class="small" style="color:#fbbf24">🧾 ${m.length} cheque(s) por debitar ${money(chqSuma(m))}</div>`;
+}
+function chqProyeccionHTML(act){
+ if(!chqVisible())return '';
+ const pend=state.cheques.filter(chqPend);if(!pend.length)return '';
+ const hoy=fechaLocalHoy(),lim=chqFechaMas(hoy,30,'dias');
+ const filas=act.map(c=>{
+  const m=pend.filter(x=>String(x.cuentaId)===String(c.id));if(!m.length)return '';
+  const venc=m.filter(x=>x.pago<hoy),prox=m.filter(x=>x.pago>=hoy&&x.pago<=lim),mas=m.filter(x=>x.pago>lim);
+  const sal=finpR(c.disponible-chqSuma(venc)-chqSuma(prox));
+  return `<div class="flex flex-wrap justify-between gap-2 border-t py-2 text-sm"><span><b>${esc(c.nombre)}</b> · hoy ${money(c.disponible)}</span><span>${venc.length?`<span style="color:#fb7185">⚠️ ${venc.length} con fecha vencida sin marcar ${money(chqSuma(venc))}</span> · `:''}${prox.length?`vencen en 30 días ${money(chqSuma(prox))}`:'nada vence en 30 días'}${mas.length?` · después ${money(chqSuma(mas))}`:''} → <b class="money" ${sal<0?'style="color:#fb7185"':''}>${money(sal)}</b></span></div>`}).join('');
+ if(!filas)return '';
+ const venc=pend.filter(x=>x.pago<hoy);
+ return `<div class="mt-4 p-3 rounded-lg bg-slate-50"><div class="font-semibold text-sm">🧾 Cheques emitidos por debitar · ${pend.length} · ${money(chqSuma(pend))}</div><div class="small mb-1">Plata ya comprometida que todavía no salió de la cuenta. El saldo proyectado resta lo vencido y lo que vence en los próximos 30 días.</div>${filas}${venc.length?`<div class="small mt-2">Si algún cheque vencido ya se debitó en el banco, marcalo como debitado en su ficha o en Gastos para que el saldo del CRM coincida con el banco.</div>`:''}</div>`;
+}
+
+/* ---- Caja y Finanzas: nombre y visibilidad de las tarjetas de totales (se guardan en este dispositivo) ---- */
+const CAJA_ETQ_KEY='crm_caja_etiquetas_v1';
+const CAJA_ETQ_BASE=[['cEntradas','Entradas'],['cSalidas','Salidas'],['cNeto','Neto'],['cEfectivo','Efectivo'],['cTransfer','Transferencias'],['cTaller','Taller'],['cVentas','Ventas'],['cMostrador','Mostrador']];
+function cajaEtqLeer(){try{const o=JSON.parse(localStorage.getItem(CAJA_ETQ_KEY)||'{}');return o&&typeof o==='object'?o:{}}catch(_){return {}}}
+function cajaEtqNombre(id,cfg){const b=CAJA_ETQ_BASE.find(x=>x[0]===id);const n=String((cfg||cajaEtqLeer())[id]?.n||'').trim();return n||(b?b[1]:id)}
+window.cajaEtqAplicar=function(suf){
+ if(suf!==undefined)window.__cajaSuf=suf;
+ const cfg=cajaEtqLeer(),sf=window.__cajaSuf||'';
+ CAJA_ETQ_BASE.forEach(function(p){
+  const n=document.getElementById(p[0]);if(!n)return;
+  const l=n.previousElementSibling,caja=n.parentElement;
+  if(l)l.textContent=cajaEtqNombre(p[0],cfg)+sf;
+  if(caja)caja.style.display=(cfg[p[0]]&&cfg[p[0]].v===false)?'none':'';
+ });
+};
+function cajaEtqAbrir(){
+ const cfg=cajaEtqLeer();
+ const filas=CAJA_ETQ_BASE.map(p=>`<div class="flex items-center gap-2"><input type="checkbox" class="ce-vis" data-id="${p[0]}" ${cfg[p[0]]&&cfg[p[0]].v===false?'':'checked'} title="Mostrar esta tarjeta" style="flex:none;width:18px;height:18px"><input class="ce-nom border p-2 rounded flex-1 min-w-0" data-id="${p[0]}" maxlength="24" placeholder="${esc(p[1])}" value="${esc(cfg[p[0]]?.n||'')}"></div>`).join('');
+ abrirModal('🏷️ Tarjetas de Caja y Finanzas',`<div class="space-y-3">
+  <p class="small text-slate-500">Tildá las tarjetas que querés ver y escribí el nombre que prefieras. Si dejás el nombre vacío se usa el original (el gris). El período (“de hoy”, “total”, una fecha) se agrega solo.</p>
+  <div class="space-y-2">${filas}</div>
+  <p class="small text-slate-400">Se guarda en este dispositivo: en el celular y en la PC se configura por separado.</p>
+  <div class="grid grid-cols-2 gap-2"><button type="button" onclick="cajaEtqRestablecer()" class="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg">Restablecer</button><button type="button" onclick="cajaEtqGuardar()" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold">💾 Guardar</button></div>
+ </div>`);
+}
+function cajaEtqGuardar(){
+ const cfg={};
+ document.querySelectorAll('.ce-vis').forEach(c=>{const id=c.dataset.id;const inp=document.querySelector('.ce-nom[data-id="'+id+'"]');const n=String(inp?.value||'').trim().slice(0,24);
+  const o={};if(n)o.n=n;if(!c.checked)o.v=false;if(Object.keys(o).length)cfg[id]=o});
+ if(CAJA_ETQ_BASE.every(p=>cfg[p[0]]&&cfg[p[0]].v===false)&&!confirm('Vas a ocultar todas las tarjetas de totales. ¿Seguro?'))return;
+ try{localStorage.setItem(CAJA_ETQ_KEY,JSON.stringify(cfg))}catch(e){return alert('No se pudo guardar en este navegador: '+e.message)}
+ window.cajaEtqAplicar();cerrarModal();
+}
+function cajaEtqRestablecer(){try{localStorage.removeItem(CAJA_ETQ_KEY)}catch(_){}window.cajaEtqAplicar();cerrarModal()}
+
+/* ---- Nueva venta: buscar por CUIT/DNI (ARCA + clientes del CRM) ---- */
+function vDocMsg(txt,tipo){
+ const el=document.getElementById('vDocMsg');if(!el)return;
+ if(!txt){el.style.display='none';el.textContent='';return}
+ el.style.display='block';el.style.color=tipo==='ok'?'#34d399':tipo==='err'?'#fb7185':'#fbbf24';el.textContent=txt;
+}
+function vDocMsgLimpiar(){vDocMsg('')}
+function clienteCRMPorDocumento(doc){
+ const d=String(doc||'').replace(/\D/g,'');if(!d)return null;
+ const dni=d.length<=8?d.padStart(8,'0'):'';
+ return (state.clientes||[]).find(c=>{
+  const cd=String(c.documento||'').replace(/\D/g,'');if(!cd)return false;
+  if(cd===d)return true;
+  /* un DNI también coincide con el CUIT/CUIL de esa persona (2 dígitos + DNI + verificador) */
+  return !!dni&&cd.length===11&&cd.slice(2,10)===dni;
+ })||null;
+}
+async function arcaPadronPersona(cuit){
+ const {data,error}=await supabaseClient.functions.invoke('arca-padron',{body:{cuit}});
+ if(error){
+  let detalle=error.message||String(error);
+  try{if(error.context){const j=await error.context.clone().json().catch(()=>null);if(j?.error)detalle=j.error}}catch(_){}
+  throw new Error(detalle);
+ }
+ if(!data?.ok||!data?.persona)throw new Error(data?.error||'ARCA no devolvió datos de esa persona.');
+ return data.persona;
+}
+async function buscarClienteVenta(){
+ const inp=document.getElementById('vDocumento'),btn=document.getElementById('vBtnBuscarDoc');if(!inp)return;
+ const d=String(inp.value||'').replace(/\D/g,'');
+ if(d.length<7)return vDocMsg('Ingresá un CUIT (11 dígitos) o un DNI.','aviso');
+ const esCuit=d.length===11;
+ const lleno=(id,v)=>{const el=document.getElementById(id);if(el&&v!=null&&String(v).trim()!==''){el.value=v;return true}return false};
+ const vacio=id=>!String(document.getElementById(id)?.value||'').trim();
+ const cli=clienteCRMPorDocumento(d);
+ let persona=null,errArca='';
+ if(btn){btn.disabled=true;btn.textContent='⏳'}
+ vDocMsg(esCuit?'Consultando ARCA...':'Buscando en tus clientes...','aviso');
+ try{
+  if(esCuit){try{persona=await arcaPadronPersona(d)}catch(e){errArca=e?.message||String(e)}}
+ }finally{if(btn){btn.disabled=false;btn.textContent='🔎'}}
+ const nombreArca=persona?String(persona.nombre||persona.razon_social||'').trim():'';
+ if(nombreArca){lleno('vCliente',nombreArca);inp.value=String(persona.cuit||d).replace(/\D/g,'')}
+ else if(cli&&cli.nombre)lleno('vCliente',cli.nombre);
+ const partes=[];
+ if(cli){
+  if(cli.telefono&&vacio('vTelefono')){lleno('vTelefono',cli.telefono);partes.push('WhatsApp')}
+  if(cli.email&&vacio('vEmail')){lleno('vEmail',cli.email);partes.push('email')}
+ }
+ if(nombreArca&&cli)return vDocMsg('✓ Encontrado en ARCA y ya es cliente del CRM'+(partes.length?' · se completó '+partes.join(' y '):'')+'.','ok');
+ if(nombreArca)return vDocMsg('✓ Encontrado en ARCA. No está cargado en tus clientes: completá WhatsApp y email a mano.','ok');
+ if(cli)return vDocMsg('✓ Cliente del CRM'+(partes.length?' · se completó '+partes.join(' y '):'')+'.'+(errArca?' ARCA no respondió ('+errArca+').':(esCuit?'':' Los DNI no se consultan en ARCA, solo los CUIT.')),errArca?'aviso':'ok');
+ if(errArca)return vDocMsg('No se pudo consultar ARCA: '+errArca,'err');
+ return vDocMsg('No está en tus clientes. Para traer el nombre desde ARCA hace falta el CUIT completo (11 dígitos).','aviso');
 }
 
 /* ---- SKU ---- */
@@ -4684,7 +5034,80 @@ function valorMarcaStock(){return (sMarca.value==='__manual__'?sMarcaManual.valu
 function valorModeloStock(){return (sModelo.value==='__manual__'?sModeloManual.value:sModelo.value).trim()}
 function abrirGestionMarcasModelos(){
  const rows=(state.marcasModelos||[]).slice().sort((a,b)=>(a.marca+' '+a.modelo).localeCompare(b.marca+' '+b.modelo,'es')).map(x=>`<div class="border rounded p-2 flex justify-between gap-2 items-center"><div><b>${esc(x.marca)}</b>${x.modelo?`<span class="text-slate-500"> · ${esc(x.modelo)}</span>`:''}</div><div class="flex gap-1"><button onclick="editarMarcaModelo('${x.id}')" class="bg-blue-50 text-blue-700 px-2 py-1 rounded text-xs">✏️</button><button onclick="eliminarMarcaModelo('${x.id}')" class="bg-rose-50 text-rose-700 px-2 py-1 rounded text-xs">🗑️</button></div></div>`).join('')||'<p class="text-slate-400">Todavía no hay marcas/modelos cargados.</p>';
- abrirModal('🚲 Gestionar marcas y modelos',`<div class="space-y-3"><p class="small text-slate-500">Cada modelo queda asociado a una marca. Después aparecerá automáticamente en los desplegables de Ventas y Stock.</p><div class="grid grid-cols-2 gap-2"><input id="gmMarca" class="border p-2 rounded" placeholder="Marca (ej. ZMB)"><input id="gmModelo" class="border p-2 rounded" placeholder="Modelo (ej. R29 Pro)"></div><button onclick="agregarMarcaModelo()" class="bg-emerald-600 text-white px-4 py-2 rounded w-full font-semibold">＋ Agregar al catálogo</button><div class="border-t pt-3 space-y-2 max-h-72 overflow-auto">${rows}</div></div>`)
+ abrirModal('🚲 Gestionar marcas y modelos',`<div class="space-y-3"><p class="small text-slate-500">Cada modelo queda asociado a una marca. Después aparecerá automáticamente en los desplegables de Ventas y Stock.</p>${puede('admin')?'<button type="button" onclick="abrirMarcas()" class="bg-slate-100 text-slate-800 px-4 py-2 rounded w-full font-semibold">🏷️ Marcas: renombrar, unir o eliminar</button>':''}<div class="grid grid-cols-2 gap-2"><input id="gmMarca" class="border p-2 rounded" placeholder="Marca (ej. ZMB)"><input id="gmModelo" class="border p-2 rounded" placeholder="Modelo (ej. R29 Pro)"></div><button onclick="agregarMarcaModelo()" class="bg-emerald-600 text-white px-4 py-2 rounded w-full font-semibold">＋ Agregar al catálogo</button><div class="border-t pt-3 space-y-2 max-h-72 overflow-auto">${rows}</div></div>`)
+}
+/* ---- Marcas: ver todas las que aparecen en los desplegables y renombrar / unir / eliminar ---- */
+function marcasUso(){
+ const m=new Map();
+ const add=(raw,k)=>{const n=String(raw||'');if(!n.trim())return;const o=m.get(n)||{n,stock:0,ventas:0,cat:0};o[k]++;m.set(n,o)};
+ (state.marcasModelos||[]).forEach(x=>add(x.marca,'cat'));
+ (state.stock||[]).forEach(x=>add(x.marca,'stock'));
+ (state.ventas||[]).forEach(x=>add(x.marca,'ventas'));
+ return [...m.values()].sort((a,b)=>a.n.localeCompare(b.n,'es',{sensitivity:'base'})||a.n.localeCompare(b.n));
+}
+function abrirMarcas(){
+ if(!puede('admin'))return alert('Solo el dueño puede cambiar marcas.');
+ const lista=marcasUso();
+ const cuenta={};lista.forEach(x=>{const k=x.n.trim().toLowerCase();cuenta[k]=(cuenta[k]||0)+1});
+ const filas=lista.map(x=>{
+  const dup=cuenta[x.n.trim().toLowerCase()]>1;
+  return `<div class="border rounded p-2 flex justify-between gap-2 items-center"><div class="min-w-0"><b>${esc(x.n)}</b>${dup?' <span class="small" style="color:#fbbf24">⚠ repetida con otra mayúscula/minúscula</span>':''}<div class="small text-slate-500">Stock ${x.stock} · Ventas ${x.ventas} · Catálogo ${x.cat}</div></div><div class="flex gap-1" style="flex:none"><button type="button" onclick="marcaEditar(${ppJs(x.n)})" class="bg-blue-50 text-blue-700 px-2 py-1 rounded text-xs" title="Renombrar o unir">✏️</button><button type="button" onclick="marcaEliminar(${ppJs(x.n)})" class="bg-rose-50 text-rose-700 px-2 py-1 rounded text-xs" title="Eliminar">🗑️</button></div></div>`;
+ }).join('')||'<p class="text-slate-400">No hay marcas cargadas.</p>';
+ abrirModal('🏷️ Marcas',`<div class="space-y-3"><p class="small text-slate-500">Estas son todas las marcas que aparecen en los desplegables: las del catálogo y las que ya usaste en Stock y Ventas. Para corregir “Zmb” y “ZMB” renombrá una con el nombre exacto de la otra y se unen.</p><div class="space-y-2 max-h-72 overflow-auto">${filas}</div><button type="button" onclick="abrirGestionMarcasModelos()" class="bg-slate-100 text-slate-700 px-4 py-2 rounded w-full">← Volver a marcas y modelos</button></div>`);
+}
+function marcaEditar(n){
+ const u=marcasUso().find(x=>x.n===n);if(!u)return;
+ abrirModal('✏️ Renombrar o unir marca',`<div class="space-y-3">
+  <div class="small text-slate-500">Marca actual: <b>${esc(n)}</b> · Stock ${u.stock} · Ventas ${u.ventas} · Catálogo ${u.cat}</div>
+  <input id="mcNuevo" class="border p-2 rounded w-full" value="${esc(n)}" maxlength="60">
+  <div class="small text-amber-600">Si escribís una marca que ya existe, se unen. El cambio también se aplica a las ventas ya hechas (solo cambia el nombre de la marca; importes y Caja no se tocan).</div>
+  <div class="grid grid-cols-2 gap-2"><button type="button" onclick="abrirMarcas()" class="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg">Cancelar</button><button type="button" id="mcBtn" onclick="marcaGuardar(${ppJs(n)})" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold">💾 Guardar</button></div></div>`);
+}
+async function marcaGuardar(vieja){
+ let nueva=String(document.getElementById('mcNuevo').value||'').trim();
+ if(!nueva)return alert('Escribí el nombre de la marca.');
+ if(nueva===vieja)return abrirMarcas();
+ const todas=marcasUso(),u=todas.find(x=>x.n===vieja);if(!u)return abrirMarcas();
+ const otra=todas.find(x=>x.n!==vieja&&x.n.trim().toLowerCase()===nueva.toLowerCase());
+ if(otra)nueva=otra.n;
+ const msg=(otra?'Vas a UNIR "'+vieja+'" con "'+nueva+'".':'Vas a renombrar "'+vieja+'" como "'+nueva+'".')+'\n\nSe modifican: '+u.stock+' en Stock, '+u.ventas+' en Ventas y '+u.cat+' en el catálogo.\nLas ventas viejas quedan con el nombre nuevo. Importes y Caja no cambian.\n\n¿Continuar?';
+ if(!confirm(msg))return;
+ const b=document.getElementById('mcBtn');if(b){b.disabled=true;b.textContent='Guardando...'}
+ try{
+  /* catálogo: si ya existe el mismo modelo con la marca nueva, se descarta el duplicado */
+  const cat=(state.marcasModelos||[]);
+  for(const x of cat.filter(y=>y.marca===vieja)){
+   const dup=cat.some(y=>y.id!==x.id&&y.marca.trim().toLowerCase()===nueva.toLowerCase()&&y.modelo.trim().toLowerCase()===x.modelo.trim().toLowerCase());
+   if(dup)await dbDelete('marcas_modelos',x.id);else await dbUpdate('marcas_modelos',x.id,{marca:nueva});
+  }
+  for(const t of ['inventario_bicicletas','ventas']){
+   const {error}=await supabaseClient.from(t).update({marca:nueva}).eq('marca',vieja);
+   if(error)throw new Error('No se pudo actualizar '+t+': '+error.message);
+  }
+  /* costos por modelo: se mudan a la clave nueva para no perder el costo cargado (si la tabla no existe se ignora) */
+  try{
+   const {data:cs}=await supabaseClient.from('costos_bicicletas').select('*').eq('marca',vieja);
+   for(const c of (cs||[])){
+    const clave=normTxt(nueva||'Sin marca')+'|'+normTxt(c.modelo||'Sin modelo');
+    if(clave===c.clave){await supabaseClient.from('costos_bicicletas').update({marca:nueva}).eq('clave',c.clave);continue}
+    const {data:ya}=await supabaseClient.from('costos_bicicletas').select('clave').eq('clave',clave);
+    if(ya&&ya.length)await supabaseClient.from('costos_bicicletas').delete().eq('clave',c.clave);
+    else await supabaseClient.from('costos_bicicletas').update({marca:nueva,clave}).eq('clave',c.clave);
+   }
+  }catch(_){}
+  await cargarSupabase(true);
+  try{if(typeof biciCostosCargar==='function')await biciCostosCargar(true)}catch(_){}
+  actualizarCatalogosMarcaModelo();abrirMarcas();
+ }catch(e){if(b){b.disabled=false;b.textContent='💾 Guardar'}alert('No se pudo cambiar la marca: '+e.message)}
+}
+async function marcaEliminar(n){
+ const u=marcasUso().find(x=>x.n===n);if(!u)return;
+ if(u.stock+u.ventas>0)return alert('No se puede eliminar "'+n+'" porque la usan '+u.stock+' registro(s) de Stock y '+u.ventas+' venta(s).\n\nUsá ✏️ para renombrarla o unirla con la marca correcta.');
+ if(!confirm('¿Eliminar la marca "'+n+'" del catálogo ('+u.cat+' modelo(s))? No la usa ningún stock ni venta.'))return;
+ try{
+  for(const x of (state.marcasModelos||[]).filter(y=>y.marca===n))await dbDelete('marcas_modelos',x.id);
+  await cargarSupabase(true);actualizarCatalogosMarcaModelo();abrirMarcas();
+ }catch(e){alert('No se pudo eliminar: '+e.message)}
 }
 async function agregarMarcaModelo(){const marca=gmMarca.value.trim(),modelo=gmModelo.value.trim();if(!marca||!modelo)return alert('Ingresá marca y modelo.');if((state.marcasModelos||[]).some(x=>x.marca.toLowerCase()===marca.toLowerCase()&&x.modelo.toLowerCase()===modelo.toLowerCase()))return alert('Ese modelo ya está cargado para esa marca.');try{await dbInsert('marcas_modelos',{marca,modelo});await cargarSupabase(true);abrirGestionMarcasModelos()}catch(e){alert('No se pudo agregar: '+e.message)}}
 function editarMarcaModelo(id){const x=(state.marcasModelos||[]).find(y=>String(y.id)===String(id));if(!x)return;abrirModal('✏️ Editar marca / modelo',`<div class="space-y-3"><input id="emmMarca" class="border p-2 rounded w-full" value="${esc(x.marca)}"><input id="emmModelo" class="border p-2 rounded w-full" value="${esc(x.modelo)}"><button onclick="guardarMarcaModelo('${x.id}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full">Guardar cambios</button></div>`)}
@@ -4777,7 +5200,7 @@ async function guardarVenta(){
   const crearArmado=tipoVenta==='Bicicleta'&&document.getElementById('vCrearArmado')?.checked;
   const armadoModeloId=document.getElementById('vArmadoModelo')?.value||'';
   const armadoModelo=crearArmado&&armadoModeloId?modeloArmadoPorId(armadoModeloId):null;
-  ['vCliente','vTelefono','vEmail','vDocumento','vMarca','vModelo','vProducto','vCosto','vPrecio','vNotas','vNroSerie','vMargen','vMarcaManual','vModeloManual','vFecha'].forEach(x=>document.getElementById(x).value='');vMarcaManual.classList.add('hidden');vModeloManual.classList.add('hidden');vSena.value=0;vCantidad.value=1;vProductoSelect.value='';if(document.getElementById('vStockOrigen'))document.getElementById('vStockOrigen').value='';if(document.getElementById('vNotas'))delete document.getElementById('vNotas').dataset.auto;llenarVariantesVenta();const ac=document.getElementById('vACuenta');if(ac)ac.checked=false;actualizarResumenPagoVenta();
+  vDocMsgLimpiar();['vCliente','vTelefono','vEmail','vDocumento','vMarca','vModelo','vProducto','vCosto','vPrecio','vNotas','vNroSerie','vMargen','vMarcaManual','vModeloManual','vFecha'].forEach(x=>document.getElementById(x).value='');vMarcaManual.classList.add('hidden');vModeloManual.classList.add('hidden');vSena.value=0;vCantidad.value=1;vProductoSelect.value='';if(document.getElementById('vStockOrigen'))document.getElementById('vStockOrigen').value='';if(document.getElementById('vNotas'))delete document.getElementById('vNotas').dataset.auto;llenarVariantesVenta();const ac=document.getElementById('vACuenta');if(ac)ac.checked=false;actualizarResumenPagoVenta();
   if(crearService&&fechaService){
    try{await dbInsert('recordatorios',{fecha:fechaService,cliente:v.cliente,texto:'[SERVICE] '+textoService+' · '+descripcionVenta(v)+(v.nro_serie?' · Serie '+v.nro_serie:'')})}catch(er){console.warn('Venta guardada, pero no se pudo crear la alerta de service:',er)}
   }
@@ -7247,12 +7670,14 @@ function renderCompras(){
  provHost.innerHTML=`<table class="w-full text-sm"><thead><tr><th class="text-left p-2">Proveedor</th><th class="text-right p-2">Compras</th><th class="text-right p-2">Total</th>${F2?'<th class="text-right p-2">Le debés</th><th class="text-right p-2">A favor</th>':''}<th class="text-right p-2">Última compra</th>${F2&&finpDueno()?'<th class="p-2"></th>':''}</tr></thead><tbody>${filasProv.map(({p,x,k})=>`<tr class="border-t"><td class="p-2"><button type="button" onclick="abrirFichaProveedor('${p.id}')" class="font-semibold text-left">${esc(p.nombre)} ↗</button><div class="small">${esc(p.contacto||'Sin contacto')}</div></td><td class="p-2 text-right">${x.n}</td><td class="p-2 text-right money">${money(x.t)}</td>${F2?`<td class="p-2 text-right money ${k&&k.deuda>0?'text-rose-600 font-semibold':''}">${k&&k.deuda>0?money(k.deuda):'—'}</td><td class="p-2 text-right money ${k&&k.aFavor>0?'text-emerald-700':''}">${k&&k.aFavor>0?money(k.aFavor):'—'}</td>`:''}<td class="p-2 text-right">${x.u?fecha(x.u):'—'}</td>${F2&&finpDueno()?`<td class="p-2 text-right">${k&&k.deuda>0?`<button type="button" onclick="finpAbrirPagar(${p.id})" class="text-blue-600 text-xs">💸 Pagar</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table>`;
  try{finpBanners();finpCompraUI()}catch(_){}
  const q=(document.getElementById('buscarCompras')?.value||'').trim().toLowerCase(),fil=q?all.filter(c=>(String(c.proveedor)+' '+String(c.producto)).toLowerCase().includes(q)):all;
- compHost.innerHTML=fil.slice(0,40).map(c=>`<div class="border-b py-2 flex justify-between gap-3"><span><button type="button" onclick="abrirProveedorPorNombre('${String(c.proveedor).replace(/'/g,"\\'")}')" class="font-semibold text-left">${esc(c.proveedor)}</button> · ${esc(c.producto)}<br><span class="small">${fecha(c.fecha)} · ${c.cantidad} un.${c.comprobante?' · '+esc(c.comprobante):''}${FIN2.ok&&!c.legacy?'':' · '+esc(c.medio)}${finpChipCompra(c)}</span></span><span class="text-right"><b class="money">${money(c.total)}</b><br>${FIN2.ok&&!c.legacy&&finpDueno()&&(FIN2.compras[String(c.id)]||{}).saldo>0?`<button onclick="finpAbrirPagar(${c.proveedorId},${c.id})" class="text-emerald-700 text-xs">💸 Pagar</button> `:''}<button onclick="editarCompra('${c.id}')" class="text-blue-600 text-xs">✏️</button> <button onclick="imprimirFichaCompra('${c.id}')" class="text-slate-700 text-xs" title="Imprimir ficha">🖨️</button> <button type="button" data-delete-table="compras" data-delete-id="${c.id}" class="text-rose-600 text-xs delete-btn" title="Eliminar">🗑️</button></span></div>`).join('')||'<p class="text-slate-400">Sin compras.</p>';
+ compHost.innerHTML=fil.slice(0,40).map(c=>`<div class="border-b py-2 flex justify-between gap-3"><span><button type="button" onclick="abrirProveedorPorNombre('${String(c.proveedor).replace(/'/g,"\\'")}')" class="font-semibold text-left">${esc(c.proveedor)}</button> · ${esc(c.producto)}<br><span class="small">${fecha(c.fecha)} · ${c.cantidad} un.${c.comprobante?' · '+esc(c.comprobante):''}${FIN2.ok&&!c.legacy?'':' · '+esc(c.medio)}${finpChipCompra(c)}</span></span><span class="text-right"><b class="money">${money(c.total)}</b><br>${FIN2.ok&&!c.legacy&&finpDueno()&&(FIN2.compras[String(c.id)]||{}).saldo>0?`<button onclick="finpAbrirPagar(${c.proveedorId},${c.id})" class="text-emerald-700 text-xs">💸 Pagar</button> <button onclick="chqAbrirEmitir(${c.proveedorId},${c.id})" class="text-emerald-700 text-xs">💳 Cheques</button> `:''}<button onclick="editarCompra('${c.id}')" class="text-blue-600 text-xs">✏️</button> <button onclick="imprimirFichaCompra('${c.id}')" class="text-slate-700 text-xs" title="Imprimir ficha">🖨️</button> <button type="button" data-delete-table="compras" data-delete-id="${c.id}" class="text-rose-600 text-xs delete-btn" title="Eliminar">🗑️</button></span></div>`).join('')||'<p class="text-slate-400">Sin compras.</p>';
 }
 function abrirProveedorPorNombre(nombre){const p=state.proveedores.find(x=>String(x.nombre||'').trim().toLowerCase()===String(nombre||'').trim().toLowerCase());if(p)abrirFichaProveedor(p.id)}
 
 async function eliminarRegistro(tabla,id,afterDelete=''){
  if(!tabla||!id)return alert('No se pudo identificar el registro a eliminar.');
+ if(tabla==='compras'&&(state.cheques||[]).some(c=>String(c.compraId)===String(id)))return alert('Esta compra tiene cheques emitidos vinculados. Eliminá o reasigná esos cheques primero (Gastos > Cheques).');
+ if(tabla==='proveedores'&&(state.cheques||[]).some(c=>String(c.provId)===String(id)))return alert('Este proveedor tiene cheques emitidos vinculados: no se puede eliminar.');
  if(FIN2.ok&&tabla==='compras'){const cp=FIN2.compras[String(id)];if(cp&&cp.pagado>0)return alert('Esta compra tiene pagos aplicados. Anulá primero esos pagos desde la ficha del proveedor y después eliminala.')}
  if(FIN2.ok&&tabla==='proveedores'){const k=finpProv(id);if(k&&(k.deuda>0||k.aFavor>0||FIN2.pagos.some(g=>String(g.provId)===String(id))))return alert('Este proveedor tiene deuda, saldo a favor o pagos registrados: no se puede eliminar.')}
  const extra={ventas:'\n\nTambién se borran sus cobros en Caja y, si descontó stock, el stock vuelve.',taller:'\n\nTambién se borran la seña y los cobros de esta OT en Caja.',compras:'\n\nTambién se borra su salida de Caja y, si sumó stock, se descuenta.'}[tabla]||'';
@@ -7992,7 +8417,7 @@ async function gastoConfirmarPago(id){
 /* ───────── Cheques (etapa 2) + vínculo con Caja ───────── */
 const CHQ_BANCOS=['Banco Nación','Banco Santa Fe','Banco Galicia','Santander','BBVA','Macro','Credicoop','ICBC','HSBC','Patagonia','Supervielle','Otro'];
 let CHQ_ERROR='',CHQ_VER='activos',CHQ_TIPO='todos';
-function chequeNorm(x){return {id:x.id,tipo:x.tipo||'recibido',numero:x.numero||'',banco:x.banco||'',contra:x.contraparte||'',importe:Number(x.importe)||0,emision:x.fecha_emision?String(x.fecha_emision).slice(0,10):'',pago:String(x.fecha_pago).slice(0,10),estado:x.estado||(x.tipo==='emitido'?'pendiente':'cartera'),estadoFecha:x.estado_fecha?String(x.estado_fecha).slice(0,10):'',notas:x.notas||'',cajaId:x.caja_id||null}}
+function chequeNorm(x){return {id:x.id,tipo:x.tipo||'recibido',numero:x.numero||'',banco:x.banco||'',contra:x.contraparte||'',importe:Number(x.importe)||0,emision:x.fecha_emision?String(x.fecha_emision).slice(0,10):'',pago:String(x.fecha_pago).slice(0,10),estado:x.estado||(x.tipo==='emitido'?'pendiente':'cartera'),estadoFecha:x.estado_fecha?String(x.estado_fecha).slice(0,10):'',notas:x.notas||'',cajaId:x.caja_id||null,provId:x.proveedor_id??null,compraId:x.compra_id??null,cuentaId:x.cuenta_id??null,baja:x.baja_deuda||null,imput:x.imputacion||null,pagoId:x.pago_id??null}}
 function chequeActivo(c){return c.tipo==='emitido'?c.estado==='pendiente':['cartera','depositado'].includes(c.estado)}
 function chequeEstado(c,hoy){
  hoy=hoy||fechaLocalHoy();const aPago=gDif(hoy,c.pago),r=(nivel,txt,orden)=>({nivel,txt,orden,aDesde:aPago,aHasta:aPago});
@@ -8055,12 +8480,15 @@ function chequeFilaHTML(c,e){
  if(em&&c.estado==='pendiente')acc=b('debitado','✅ Debitado','color:#34d399')+b('rechazado','❌ Rechazado','color:#fb7185');
  else if(!em&&c.estado==='cartera')acc=b('depositado','🏦 Depositar','color:var(--acc-tx)')+b('endosado','↪ Endosar')+b('cobrado','✅ Cobrado','color:#34d399');
  else if(!em&&c.estado==='depositado')acc=b('cobrado','✅ Cobrado','color:#34d399')+b('rechazado','❌ Rechazado','color:#fb7185');
+ if(chqVinc(c)&&!finpDueno())acc='';
  const sub=[`${em?'A pagar el':'Fecha de pago'} ${gFmt(c.pago)}`,c.banco?esc(c.banco):'',c.notas?esc(c.notas):''].filter(Boolean).join(' · ');
- return `<div class="item-operativo border rounded-lg p-3"><div class="flex justify-between gap-3 items-center flex-wrap"><div class="flex-1" style="min-width:200px"><b>${em?'📤':'📥'} ${c.numero?'N° '+esc(c.numero):'Cheque'}${c.contra?' · '+esc(c.contra):''}</b><div class="small mt-1">${sub}</div></div><div class="flex gap-2 items-center shrink-0 flex-wrap"><span class="pend-chip" ${col?`style="color:${col};border-color:${col}"`:''}>${esc(e.txt)}</span><b>${money(c.importe)}</b>${acc}<button type="button" class="small" onclick="chequeEditar('${c.id}')">✏️ Editar</button></div></div></div>`;
+ return `<div class="item-operativo border rounded-lg p-3"><div class="flex justify-between gap-3 items-center flex-wrap"><div class="flex-1" style="min-width:200px"><b>${em?'📤':'📥'} ${c.numero?'N° '+esc(c.numero):'Cheque'}${c.contra?' · '+esc(c.contra):''}</b><div class="small mt-1">${sub}</div>${chqVinc(c)?`<div class="small">${chqLineaVinc(c)}</div>`:''}</div><div class="flex gap-2 items-center shrink-0 flex-wrap"><span class="pend-chip" ${col?`style="color:${col};border-color:${col}"`:''}>${esc(e.txt)}</span><b>${money(c.importe)}</b>${acc}<button type="button" class="small" onclick="chequeEditar('${c.id}')">✏️ Editar</button></div></div></div>`;
 }
 function chequeEditar(id,tipoNuevo){
  const c=id?(state.cheques||[]).find(x=>String(x.id)===String(id)):null,tipo=c?.tipo||tipoNuevo||'recibido';
+ if(c&&chqVinc(c))return chqEditarVinc(c);
  abrirModal(c?'✏️ Editar cheque':'➕ Nuevo cheque',`<div class="space-y-3">
+  ${!c&&FIN2.ok&&finpDueno()?'<button type="button" onclick="chqAbrirEmitir()" class="w-full border px-4 py-2 rounded-lg font-semibold" style="border-width:2px;border-color:#2563eb;color:#2563eb">📤 Pagar a un proveedor con cheques (recomendado)</button><div class="small text-center">Se vincula a su factura y a la cuenta. O cargá uno suelto, sin proveedor:</div>':''}
   <div class="grid grid-cols-2 gap-2"><div><label class="small">Tipo</label><select id="chTipo" class="border p-2 rounded w-full" onchange="document.getElementById('chContraLbl').textContent=this.value==='emitido'?'Proveedor / a quién':'Cliente / quién lo entregó'"><option value="recibido" ${tipo==='recibido'?'selected':''}>📥 Recibido (de un cliente)</option><option value="emitido" ${tipo==='emitido'?'selected':''}>📤 Emitido (lo di yo)</option></select></div>
   <div><label class="small">N° de cheque</label><input id="chNum" class="border p-2 rounded w-full" value="${esc(c?.numero||'')}"></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small">Banco</label><input id="chBanco" list="chBancos" class="border p-2 rounded w-full" value="${esc(c?.banco||'')}"><datalist id="chBancos">${CHQ_BANCOS.map(b=>`<option value="${b}">`).join('')}</datalist></div>
@@ -8082,11 +8510,13 @@ async function chequeGuardar(id){
 }
 async function chequeEliminar(id){
  const c=(state.cheques||[]).find(x=>String(x.id)===String(id));
+ if(c&&chqVinc(c))return chqEliminarVinc(c.id);
  if(!confirm('¿Eliminar este cheque?'+(c?.cajaId?'\n\nEl movimiento de Caja ya registrado NO se borra.':'')))return;
  try{await dbDelete('cheques',id);cerrarModal();await gastosRefrescarTodo()}catch(e){alert('No se pudo eliminar: '+e.message)}
 }
 async function chequeReabrir(id){
  const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ if(chqVinc(c))return chqReabrirVinc(c.id);
  let borrarCaja=false;if(c.cajaId)borrarCaja=confirm('Este cheque tenía un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejar el movimiento en Caja.');
  try{if(borrarCaja){try{await dbDelete('caja',c.cajaId)}catch(e){throw new Error('No se pudo borrar el movimiento de Caja ('+e.message+'). No se hizo ningún cambio en el registro.')}}
   await dbUpdate('cheques',c.id,{estado:c.tipo==='emitido'?'pendiente':'cartera',estado_fecha:null,caja_id:borrarCaja||!c.cajaId?null:c.cajaId});cerrarModal();await gastosRefrescarTodo(true)}
@@ -8094,6 +8524,7 @@ async function chequeReabrir(id){
 }
 function chequeAccion(id,a){
  const c=(state.cheques||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ if(chqVinc(c)&&(a==='debitado'||a==='rechazado'))return chqAbrirAccion(c.id,a);
  const tit={debitado:'✅ Cheque debitado',rechazado:'❌ Cheque rechazado',depositado:'🏦 Depositar cheque',endosado:'↪ Endosar cheque',cobrado:'✅ Cheque cobrado'}[a];
  const caja=a==='debitado'||a==='cobrado',em=c.tipo==='emitido';
  abrirModal(tit,`<div class="space-y-3"><div><b>${em?'📤':'📥'} ${c.numero?'N° '+esc(c.numero):'Cheque'}${c.contra?' · '+esc(c.contra):''}</b><div class="small">${money(c.importe)} · pago ${gFmt(c.pago)}</div></div>
@@ -8571,7 +9002,7 @@ async function abrirFichaArmado(id){
  }).join('');
  const r=armadoResumen(a.partesEstado,a.precioVenta,a.manoObra);
  abrirModal('🚲 '+a.cliente,`<div class="space-y-3">
-  <div class="bg-slate-50 border rounded-lg p-3 text-sm"><b>${esc(a.cliente)}</b> — ${esc(a.modeloNombre)}<br>🗓 Compró el ${fechaCorta(a.fecha)}${a.telefono?`<br>📱 ${esc(a.telefono)}`:''}${a.notas?`<br><span class="text-slate-500">${esc(a.notas)}</span>`:''}</div>
+  <div class="bg-slate-50 border rounded-lg p-3 text-sm"><b>${esc(a.cliente)}</b> — ${esc(a.modeloNombre)}<br>🗓 Compró el ${fechaCorta(a.fecha)}${a.telefono?`<br>📱 ${esc(a.telefono)}`:''}${a.notas?`<br><span class="text-slate-500">${esc(a.notas)}</span>`:''}<div class="mt-2"><button type="button" onclick="editarArmado('${a.id}')" class="bg-blue-50 text-blue-700 px-3 py-1 rounded-lg text-sm font-semibold">✏️ Editar datos</button></div></div>
   <div>${filas}</div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Precio de venta</label><input type="number" min="0" class="border p-2 rounded w-full" value="${a.precioVenta||''}" onchange="setCampoArmado('${a.id}','precio_venta',this.value)"></div><div><label class="small text-slate-500">Armado (mano de obra)</label><input type="number" min="0" class="border p-2 rounded w-full" value="${a.manoObra||''}" onchange="setCampoArmado('${a.id}','mano_obra',this.value)"></div></div>
   <div class="bg-slate-50 border rounded-lg p-3 text-sm"><div class="flex justify-between"><span>Repuestos</span><b>${money(r.rep)}</b></div><div class="flex justify-between"><span>Armado</span><b>${money(r.mo)}</b></div><div class="flex justify-between border-t mt-1 pt-1"><span>Costo total</span><b>${money(r.total)}</b></div><div class="flex justify-between"><span>Precio de venta</span><b>${r.pv>0?money(r.pv):'—'}</b></div><div class="flex justify-between"><span>Ganancia</span><span>${armadoMargenHTML(r)}</span></div>${r.sin?`<div class="small text-amber-600 mt-1">${r.sin} línea(s) sin costo: escribilo a mano para que sume.</div>`:''}<div class="small text-slate-500 mt-1">El costo se congela al marcar "Tengo" y no cambia con las listas nuevas.</div></div>
@@ -8582,6 +9013,45 @@ async function abrirFichaArmado(id){
    <button type="button" data-delete-table="armados" data-delete-id="${a.id}" data-after-delete="armados" class="delete-btn bg-rose-50 text-rose-700 px-4 py-2 rounded-lg font-semibold">🗑️ Eliminar</button>
   </div>
  </div>`);
+}
+/* Editar una bici a armar ya cargada: cliente, teléfono, modelo, notas, fecha y precios. */
+async function editarArmado(id){
+ await catIniciar();
+ const a=armadoPorId(id);if(!a)return;
+ const mods=state.modelosArmado.filter(m=>m.activo||String(m.id)===String(a.modeloId)).sort((x,y)=>x.nombre.localeCompare(y.nombre));
+ const opciones=mods.map(m=>`<option value="${m.id}" ${String(m.id)===String(a.modeloId)?'selected':''}>${esc(m.nombre)} (${m.partes.length} partes)</option>`).join('');
+ const existe=mods.some(m=>String(m.id)===String(a.modeloId));
+ abrirModal('✏️ Editar bici a armar',`<div class="space-y-3">
+  <div><label class="small text-slate-500">Cliente</label><input id="eaCliente" class="border p-2 rounded w-full" value="${esc(a.cliente)}"></div>
+  <div><label class="small text-slate-500">WhatsApp</label><input id="eaTelefono" class="border p-2 rounded w-full" value="${esc(a.telefono||'')}"></div>
+  <div><label class="small text-slate-500">Modelo</label><select id="eaModelo" class="border p-2 rounded w-full">${existe?'':`<option value="" selected>${esc(a.modeloNombre)} (modelo eliminado)</option>`}${opciones}</select>
+   <div class="small text-amber-600 mt-1">Si cambiás el modelo se rearma el checklist de partes. Se conservan las partes que tengan el mismo nombre.</div></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Precio de venta</label><input id="eaPrecio" type="number" min="0" class="border p-2 rounded w-full" value="${a.precioVenta||''}"></div><div><label class="small text-slate-500">Armado (mano de obra)</label><input id="eaMano" type="number" min="0" class="border p-2 rounded w-full" value="${a.manoObra||''}"></div></div>
+  <div><label class="small text-slate-500">Modificaciones / notas</label><textarea id="eaNotas" rows="2" class="border p-2 rounded w-full">${esc(a.notas||'')}</textarea></div>
+  <div><label class="small text-slate-500">Fecha</label><input id="eaFecha" type="date" class="border p-2 rounded w-full" value="${esc(String(a.fecha||'').slice(0,10))}"></div>
+  <div class="grid grid-cols-2 gap-2"><button type="button" onclick="abrirFichaArmado('${a.id}')" class="bg-slate-100 text-slate-700 px-4 py-2 rounded-lg">Cancelar</button><button type="button" id="eaBtnGuardar" onclick="guardarEdicionArmado('${a.id}')" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold">💾 Guardar cambios</button></div>
+ </div>`);
+}
+async function guardarEdicionArmado(id){
+ const a=armadoPorId(id);if(!a)return;
+ const cliente=document.getElementById('eaCliente').value.trim();
+ if(!cliente)return alert('Falta el nombre del cliente.');
+ const modeloId=document.getElementById('eaModelo').value;
+ const payload={cliente,telefono:document.getElementById('eaTelefono').value.trim(),notas:document.getElementById('eaNotas').value.trim(),precio_venta:Math.max(0,Number(document.getElementById('eaPrecio').value)||0),mano_obra:Math.max(0,Number(document.getElementById('eaMano').value)||0)};
+ const f=document.getElementById('eaFecha').value;if(f)payload.fecha=f;
+ if(modeloId&&String(modeloId)!==String(a.modeloId)){
+  const m=modeloArmadoPorId(modeloId);if(!m)return alert('Ese modelo ya no existe.');
+  const nuevas=armadoPartesEstado(m),viejas=a.partesEstado.slice();
+  const clave=x=>String(x.parte||'').trim().toLowerCase();
+  const partes=nuevas.map(n=>{const o=viejas.find(v=>clave(v)===clave(n));return o?{...n,tengo:o.tengo,enCompras:o.enCompras,costo:o.costo}:n});
+  const perdidas=viejas.filter(v=>v.tengo&&!partes.some(n=>clave(n)===clave(v)));
+  const msg='Vas a cambiar el modelo a "'+m.nombre+'".\n\nSe rearma el checklist con las '+nuevas.length+' partes del modelo nuevo.'+(perdidas.length?'\n\n⚠️ Estas partes ya marcadas como "tengo" se pierden del checklist: '+perdidas.map(x=>x.parte).join(', ')+'.':'')+'\n\n¿Continuar?';
+  if(!confirm(msg))return;
+  payload.modelo_id=m.id;payload.modelo_nombre=m.nombre;payload.partes_estado=partes;
+ }
+ const b=document.getElementById('eaBtnGuardar');if(b){b.disabled=true;b.textContent='Guardando...'}
+ try{await dbUpdate('armados',a.id,payload);await cargarSupabase(true,['armados']);abrirFichaArmado(a.id)}
+ catch(e){if(b){b.disabled=false;b.textContent='💾 Guardar cambios'}alert('No se pudo guardar: '+e.message)}
 }
 async function guardarPartesArmado(a,partes){
  await dbUpdate('armados',a.id,{partes_estado:partes});await cargarSupabase(true,['armados']);abrirFichaArmado(a.id);
@@ -9483,8 +9953,7 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
     if(mod==='caja'){
       /* Etiquetas de los totales: dejan claro a qué período corresponden */
       var suf=s.buscando?' · búsqueda':s.modo==='todo'?' · total':esHoy?' de hoy':' · '+corta(k);
-      [['cEntradas','Entradas'],['cSalidas','Salidas'],['cNeto','Neto'],['cEfectivo','Efectivo'],['cTransfer','Transferencias'],['cTaller','Taller'],['cVentas','Ventas'],['cMostrador','Mostrador']].forEach(function(p){
-        var n=$(p[0]),l=n&&n.previousElementSibling; if(l) l.textContent=p[1]+suf });
+      window.cajaEtqAplicar(suf);
       var ef=state.movimientos.reduce(function(a,m){return a+(m.medio==='Efectivo'?(m.tipo==='Entrada'?m.monto:-m.monto):0)},0);
       $$(el,'nt').innerHTML='Efectivo teórico acumulado en caja: <b>'+m$(ef)+'</b> <span>· el arqueo usa este valor, no el del día</span>';
     }else{
