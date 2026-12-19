@@ -3950,16 +3950,19 @@ function finRehacerSelect(s){
  if(!lista.length)return;
  extras.forEach(x=>{if(!lista.includes(x)){const i=lista.indexOf('Otro');if(i>=0)lista.splice(i,0,x);else lista.push(x)}});
  if(cur&&!lista.includes(cur))lista.push(cur);
- s.innerHTML=lista.map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
- if(cur&&lista.includes(cur))s.value=cur;
+ const ph=s.dataset.finPh!=null?`<option value="">${esc(s.dataset.finPh)}</option>`:'';
+ s.innerHTML=ph+lista.map(t=>`<option${t===cur?' selected':''}>${esc(t)}</option>`).join('');
+ if(cur&&lista.includes(cur))s.value=cur;else if(ph)s.value='';
 }
 function finArmarSelect(s){
  if(!FIN.medios.length)return;
  if(s.dataset.finKind){return}
- const orig=[...s.options].map(o=>o.textContent.trim());
+ const phOpt=[...s.options].find(o=>o.value===''&&o.textContent.trim());
+ const orig=[...s.options].filter(o=>o!==phOpt).map(o=>o.textContent.trim());
  if(!orig.length||!orig.includes('Efectivo')||!orig.every(t=>FIN_LEGACY.includes(t)))return;
  s.dataset.finKind=(FIN_EGRESO_IDS.includes(s.id)||orig.includes('Crédito proveedor'))?'egr':'ing';
  s.dataset.finExtra=JSON.stringify(orig.filter(t=>FIN_EXTRAS.includes(t)));
+ if(phOpt)s.dataset.finPh=phOpt.textContent.trim();
  finRehacerSelect(s);
 }
 function finRefrescarSelects(){
