@@ -1149,7 +1149,7 @@ html body .item-operativo .small{color:var(--acc-tx)}
    <div class="campo-clave"><label class="small text-slate-500 block mb-1">Marca de bicicleta</label><div class="flex gap-1"><select id="vMarca" onchange="cambiarMarcaVenta()" class="border p-2 rounded-lg flex-1"><option value="">— Elegir marca —</option></select><button type="button" onclick="abrirGestionMarcasModelos()" title="Gestionar marcas y modelos" class="bg-slate-700 text-white px-3 rounded-lg">⚙️</button></div><input id="vMarcaManual" oninput="llenarVariantesVenta()" class="hidden border p-2 rounded-lg w-full mt-1" placeholder="Escribir marca manualmente"></div>
    <div class="campo-clave"><label class="small text-slate-500 block mb-1">Modelo de bicicleta</label><select id="vModelo" onchange="cambiarModeloVenta()" class="border p-2 rounded-lg w-full"><option value="">— Elegir modelo —</option></select><input id="vModeloManual" oninput="llenarVariantesVenta()" class="hidden border p-2 rounded-lg w-full mt-1" placeholder="Escribir modelo manualmente"></div>
    <div class="campo-clave"><label class="small text-slate-500 block mb-1">Variante (color / talle)</label><select id="vVariante" onchange="elegirVarianteVenta()" class="border p-2 rounded-lg w-full"><option value="">— Elegí marca y modelo —</option></select></div>
-   <div class="campo-clave"><label class="small text-slate-500 block mb-1">Nº de serie</label><input id="vNroSerie" class="border p-2 rounded-lg w-full" placeholder="Número de serie"></div>
+   <div class="campo-clave"><label class="small text-slate-500 block mb-1">Nº de serie</label><input id="vNroSerie" oninput="vSinSerieSync()" class="border p-2 rounded-lg w-full" placeholder="Número de serie"><label class="small text-slate-400 flex items-center gap-2 mt-1 cursor-pointer"><input type="checkbox" id="vSinSerie" onchange="vSinSerieSync(true)"> Esta bicicleta no tiene número de serie</label></div>
    <div class="hidden"><label class="small text-slate-500 block mb-1">Stock a descontar</label><select id="vStockOrigen" onchange="elegirStockVenta()" class="border p-2 rounded-lg w-full"><option value="">— No descontar stock / automático —</option></select></div>
   </div></div>
   <div class="v-grupo mt-4"><span class="small text-slate-400 font-semibold uppercase">Producto / servicio</span>
@@ -1169,7 +1169,7 @@ html body .item-operativo .small{color:var(--acc-tx)}
   </div></div>
   <div class="v-grupo mt-4"><span class="small text-slate-400 font-semibold uppercase">Pago</span>
   <div class="grid md:grid-cols-4 gap-3 mt-1">
-   <div class="campo-clave"><label class="small text-slate-500 block mb-1">Medio de pago</label><select id="vMedio" class="border p-2 rounded-lg w-full"><option>Efectivo</option><option>Transferencia</option><option>Débito</option><option>Crédito</option><option>Mercado Pago</option><option>Otro</option></select></div>
+   <div class="campo-clave"><label class="small text-slate-500 block mb-1">Medio de pago</label><select id="vMedio" class="border p-2 rounded-lg w-full"><option value="">— Elegir medio de pago —</option><option>Efectivo</option><option>Transferencia</option><option>Débito</option><option>Crédito</option><option>Mercado Pago</option><option>Otro</option></select></div>
    <div><label class="small text-slate-500 block mb-1">Fecha de la venta</label><input id="vFecha" type="date" oninput="servicePorDefecto()" class="border p-2 rounded-lg w-full" title="Si te olvidaste de cargarla el día que fue, elegí esa fecha acá"></div>
    <div><label class="small text-slate-500 block mb-1">Seña recibida</label><input id="vSena" type="number" min="0" value="0" oninput="actualizarResumenPagoVenta()" class="border p-2 rounded-lg w-full" placeholder="0"></div>
    <div class="bg-amber-50 border border-amber-200 rounded-lg p-2"><div class="grid grid-cols-3 gap-1 text-center"><div><span class="small text-slate-500">Total</span><div id="vResumenTotal" class="font-bold text-sm">$0</div></div><div><span class="small text-slate-500">Ahora</span><div id="vResumenSena" class="font-bold text-emerald-700 text-sm">$0</div></div><div><span class="small text-slate-500">Saldo</span><div id="vResumenSaldo" class="font-bold text-amber-700 text-sm">$0</div></div></div></div>
@@ -1285,7 +1285,7 @@ html body .item-operativo .small{color:var(--acc-tx)}
  <div class="card p-5">
   <div class="flex flex-col md:flex-row justify-between gap-3 items-start md:items-center mb-4">
    <h2 class="text-xl font-bold">🚚 Proveedores y compras</h2>
-   <button onclick="abrirGestionProveedores()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">⚙️ Gestionar proveedores</button>
+   <div class="flex flex-wrap gap-2"><button onclick="factAbrir()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">📥 Cargar facturas (PDF o foto)</button><button onclick="abrirGestionProveedores()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">⚙️ Gestionar proveedores</button></div>
   </div>
   <div class="grid md:grid-cols-4 gap-3">
    <select id="pNombreSelect" class="border p-2 rounded-lg" onchange="finpCompraUI()"></select>
@@ -1296,6 +1296,12 @@ html body .item-operativo .small{color:var(--acc-tx)}
    <input id="pComprobante" class="border p-2 rounded-lg" placeholder="N° de factura / remito (opcional)">
    <div><select id="pEstadoPago" class="border p-2 rounded-lg w-full" onchange="finpCompraUI()"><option value="pagada">Pagada ahora</option><option value="parcial">Pago parcial</option><option value="pendiente">Queda pendiente (la pago después)</option></select></div>
    <div style="display:none"><input id="pPagoMonto" type="number" min="0" step="0.01" class="border p-2 rounded-lg w-full" placeholder="¿Cuánto pagás hoy?"></div>
+  </div>
+  <div id="pFacturaBox" class="grid md:grid-cols-4 gap-3 mt-3">
+   <div><label class="small block mb-1">Fecha de la factura (vacío = hoy)</label><input id="pFechaFact" type="date" class="border p-2 rounded-lg w-full"></div>
+   <div><label class="small block mb-1">Vencimiento (opcional)</label><div class="flex gap-1"><input id="pVence" type="date" class="border p-2 rounded-lg flex-1 min-w-0"><select id="pVencePlazo" onchange="factPlazoManual()" class="border p-2 rounded-lg" style="flex:none;width:84px" title="Calcular desde la fecha de la factura"><option value="">+ días</option><option value="5">5 d</option><option value="7">7 d</option><option value="15">15 d</option><option value="30">30 d</option><option value="45">45 d</option></select></div></div>
+   <div><label class="small block mb-1">Tipo de comprobante</label><select id="pTipoComp" class="border p-2 rounded-lg w-full"><option value="">—</option><option value="A">Factura A</option><option value="B">Factura B</option><option value="C">Factura C</option><option value="M">Factura M</option><option value="ND">Nota de débito</option><option value="X">Informal (X, remito, presupuesto)</option><option value="otro">Otro</option></select></div>
+   <div><label class="small block mb-1">Archivo (PDF o foto)</label><input id="pArchivo" type="file" accept="application/pdf,image/*" class="border p-1 rounded-lg w-full text-sm"></div>
   </div>
   <div id="pPagoBox" class="grid md:grid-cols-4 gap-3 mt-3">
    <select id="pMedio" class="border p-2 rounded-lg"><option>Efectivo</option><option>Transferencia</option><option>Otro</option></select>
@@ -1930,7 +1936,7 @@ const MAPEO_TABLAS={
  inventario_bicicletas:['stock',x=>({id:x.id,marca:x.marca||'',modelo:x.modelo||'',color:x.color||'',talle:x.talle||'',variante:[x.color,x.talle].filter(Boolean).join(' / '),nroSerie:x.nro_serie||'',sku:x.sku||'',precio:Number(x.precio)||0,costo:Number(x.costo)||0,cantidad:Number(x.stock)||0,minimo:(x.stock_minimo==null?null:Number(x.stock_minimo)),estado:x.estado||'Disponible'})],
  taller:['ots',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha_ingreso||x.created_at||new Date().toISOString(),cliente:x.cliente||'',telefono:x.telefono||'',email:cli?.email||'',bici:x.bicicleta||'',trabajo:x.trabajo||'',presupuesto:Number(x.presupuesto)||0,sena:Number(x.sena)||0,pagado:Number(x.precio_pagado)||0,costo:Number(x.costo)||0,estado:x.estado||'En taller',montoCobrar:Number(x.precio_cobrado)||0,promesa:x.fecha_promesa||'',prioridad:x.prioridad||'Normal',fechaPrioridad:x.fecha_prioridad||'',clienteId:x.cliente_id||null,fechaLista:x.fecha_lista||'',fechaEntrega:x.fecha_entrega||'',resenaPedida:x.resena_pedida_at||'',avisado:x.avisado_at||''})}],
  ventas:['ventas',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),cliente:x.cliente||'Consumidor final',telefono:x.telefono||cli?.telefono||'',producto:x.producto||'Venta general',total:Number(x.total)||0,costo:Number(x.costo)||0,ganancia:Number(x.ganancia ?? ((Number(x.total)||0)-(Number(x.costo)||0))),cantidad:Number(x.cantidad)||1,medio:x.medio||x.medio_pago||'Efectivo',notas:x.notas||'',clienteId:x.cliente_id||null,documento:x.cliente_documento||'',condicionIva:x.condicion_iva||'',nroSerie:x.nro_serie||'',marca:x.marca||'',modelo:x.modelo||'',sena:Number(x.sena)||0,pagado:Number(x.pagado)||0,montoCobrar:(x.precio_cobrado==null?null:Number(x.precio_cobrado)||0),facturaEstado:x.factura_estado||'',facturaTipo:x.factura_tipo||'',facturaNumero:x.factura_numero||'',facturaPuntoVenta:x.factura_punto_venta||'',cae:x.cae||'',caeVencimiento:x.cae_vencimiento||'',facturaFecha:x.factura_fecha||'',facturaCuenta:x.factura_cuenta||'',tipoVenta:x.tipoVenta||x.tipo_venta||'',email:x.cliente_email||cli?.email||'',direccion:x.cliente_direccion||cli?.direccion||'',stockId:x.stock_id||'',resenaPedida:x.resena_pedida_at||''})}],
- compras:['compras',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),proveedor:x.proveedor||'',producto:x.producto||'',cantidad:Number(x.cantidad)||0,costo:Number(x.costo)||0,total:Number(x.total)||0,medio:x.medio||x.medio_pago||'Otro',stockId:x.stock_id||'',proveedorId:x.proveedor_id==null?null:x.proveedor_id,comprobante:x.comprobante||'',legacy:x.legacy!==false})],
+ compras:['compras',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),proveedor:x.proveedor||'',producto:x.producto||'',cantidad:Number(x.cantidad)||0,costo:Number(x.costo)||0,total:Number(x.total)||0,medio:x.medio||x.medio_pago||'Otro',stockId:x.stock_id||'',proveedorId:x.proveedor_id==null?null:x.proveedor_id,comprobante:x.comprobante||'',legacy:x.legacy!==false,fechaFactura:x.fecha_factura||'',vencimiento:x.vencimiento||'',tipoComp:x.tipo_comprobante||'',cae:x.cae||'',cuitEmisor:x.cuit_emisor||'',neto:x.neto==null?null:Number(x.neto),iva:x.iva==null?null:Number(x.iva),archivo:x.archivo||'',_m:(window.__factSeen=true,('vencimiento' in x)&&(window.__factMig=true),0)})],
  proveedores:['proveedores',x=>({id:x.id,nombre:x.nombre||'',contacto:x.contacto||'',cuit:x.cuit||'',fecha:x.created_at||new Date().toISOString()})],
  arqueos:['arqueos',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),teorico:Number(x.teorico)||0,real:Number(x.real)||0,diferencia:Number(x.diferencia)||0,obs:x.obs||x.observaciones||'',tipo:x.tipo||'cierre'})],
  recordatorios:['recordatorios',x=>({id:x.id,fecha:x.fecha||'',cliente:x.cliente||'',texto:x.texto||'',hecho:!!x.hecho,hecho_at:x.hecho_at||'',prioridad:x.prioridad||'',vence:x.vence||'',created_at:x.created_at||new Date().toISOString()})],
@@ -4193,6 +4199,7 @@ function finpBanners(){
    h+=`<div class="card p-4"><div class="font-semibold">🕓 Pagos directos que el proveedor todavía no confirmó</div>${sc.map(p=>{const d=finpDias(p.sinConfDesde);return `<div class="flex flex-wrap justify-between gap-2 items-center border-t py-1 text-sm"><span><b>${esc(p.nombre)}</b> · ${p.sinConf} pago(s) · <b class="money">${money(p.montoSinConf)}</b> <span class="fp-chip ${d>7?'fp-bad':'fp-warn'}">hace ${d} día(s)</span></span><button type="button" onclick="abrirFichaProveedor(${p.id})" class="text-blue-600 text-sm">Ver y pedir confirmación</button></div>`}).join('')}</div>`;
   }
  }
+ try{h+=factBannerVenc()}catch(_){}
  hosts.forEach(el=>{el.innerHTML=h;el.style.display=h?'block':'none'});
 }
 /* ---- formulario de compra ---- */
@@ -4216,7 +4223,7 @@ async function guardarCompra(){
  if(!provNombre||q<=0||c<=0)return alert('Selecciona proveedor, cantidad y costo válidos (mayores a 0).');
  const producto=pProducto.value.trim()||'Insumos / Repuestos';
  const stockId=document.getElementById('pStockDestino')?.value||'';
- const limpiar=()=>{pProducto.value='';pCantidad.value='';pCosto.value='';['pStockDestino','pComprobante','pReferencia','pPagoMonto'].forEach(k=>{const e=document.getElementById(k);if(e)e.value=''});const s=document.getElementById('pEstadoPago');if(s)s.value='pagada';finpCompraUI()};
+ const limpiar=()=>{pProducto.value='';pCantidad.value='';pCosto.value='';['pStockDestino','pComprobante','pReferencia','pPagoMonto','pFechaFact','pVence','pTipoComp','pArchivo'].forEach(k=>{const e=document.getElementById(k);if(e)e.value=''});const s=document.getElementById('pEstadoPago');if(s)s.value='pagada';finpCompraUI()};
  if(!FIN2.ok){
   const medio=pMedio.value;
   try{
@@ -4238,13 +4245,14 @@ async function guardarCompra(){
   if(!(m>0)||m>=total-saldoUsable)return alert('El pago parcial tiene que ser mayor a 0 y menor a lo que falta pagar.');
   pago={monto:m,medio,referencia:(document.getElementById('pReferencia')?.value||'').trim()};
  }
+ let fx;try{fx=await factLeerFormManual()}catch(e){if(e.message!=='Cancelado.')alert(e.message);return}
  const btn=document.getElementById('pBtnCompra');if(btn){btn.disabled=true}
  try{
   const pagadoTodo=estado==='pagada'||(saldoUsable>=total);
-  await rpc('crm_crear_compra_v2',{p_compra:{fecha:fechaHoraLocal(),producto,cantidad:q,costo:c,total,medio:pago?medio:'Crédito proveedor',comprobante:(document.getElementById('pComprobante')?.value||'').trim()||null},p_proveedor_id:prov.id,p_pago:pago,p_stock_id:stockId||null,p_actualizar_costo:true,p_usar_saldo:usarSaldo});
+  await rpc('crm_crear_compra_v2',{p_compra:{...fx.campos,fecha:fechaHoraLocal(fx.fecha),producto,cantidad:q,costo:c,total,medio:pago?medio:'Crédito proveedor',comprobante:(document.getElementById('pComprobante')?.value||'').trim()||null},p_proveedor_id:prov.id,p_pago:pago,p_stock_id:stockId||null,p_actualizar_costo:true,p_usar_saldo:usarSaldo});
   limpiar();await cargarSupabase(true,['compras','caja','inventario_bicicletas']);
   alert('Compra registrada'+(stockId?' y sumada al stock':'')+(pagadoTodo?'.':estado==='parcial'?'. Queda un saldo pendiente.':'. Queda pendiente de pago: todavía no salió plata de Caja.'));
- }catch(e){console.error(e);alert('No se pudo registrar la compra. No se guardó nada en Compras, Caja ni Stock.\n\n'+e.message)}
+ }catch(e){console.error(e);factBorrarArchivo(fx.campos.archivo);alert('No se pudo registrar la compra. No se guardó nada en Compras, Caja ni Stock.\n\n'+factMsgError(e))}
  finally{if(btn)btn.disabled=false}
 }
 /* ---- componente "¿a qué se aplica?" ---- */
@@ -4396,6 +4404,23 @@ function finpWhatsPagos(provId){
 }
 function finpAbrirWa(){const tel=waNumero(document.getElementById('fwTel')?.value),msg=document.getElementById('fwMsg')?.value||'';if(!tel)return alert('Ingresá el WhatsApp del proveedor.');window.open(waLink(tel,msg),'_blank')}
 /* ---- ficha del proveedor (estado de cuenta) ---- */
+/* Pago directo del cliente → venta que lo originó (por el movimiento de Caja del cobro). Si no se puede ubicar, queda texto simple. */
+function finpVentaDePago(g){
+ if(!g||g.origen!=='directo'||g.entradaId==null)return null;
+ const m=(state.movimientos||[]).find(x=>String(x.id)===String(g.entradaId));
+ return m?ventaDeMovimientoCaja(m):null;
+}
+function finpPagoTextoHTML(g,txt){
+ const v=finpVentaDePago(g);
+ if(!v||(typeof TAB_PERMISO!=='undefined'&&TAB_PERMISO.ventas&&!puede(TAB_PERMISO.ventas)))return txt;
+ return `<button type="button" onclick="finpIrAVenta('${esc(String(v.id))}')" class="text-left underline" style="color:#38bdf8;text-underline-offset:3px" title="Ver la venta: ${esc(v.cliente||'')} · ${esc(descripcionVenta(v))} · ${money(v.total)}">${txt} 🛒</button>`;
+}
+function finpIrAVenta(id){
+ const v=(state.ventas||[]).find(x=>String(x.id)===String(id));
+ if(!v)return alert('No encontré esa venta (puede haberse borrado).');
+ cerrarModal();tab('ventas');
+ setTimeout(()=>{window.novaVentasIrA?novaVentasIrA(v):0},80);
+}
 function abrirFichaProveedor(id){
  const p=state.proveedores.find(x=>String(x.id)===String(id));if(!p)return;
  const k=FIN2.ok?finpProv(p.id):null;
@@ -4409,8 +4434,8 @@ function abrirFichaProveedor(id){
   const pagos=FIN2.pagos.filter(g=>String(g.provId)===String(p.id)).slice(0,30);
   fin=`<div class="grid ${chqTileFicha(p.id)?'grid-cols-2':'grid-cols-3'} gap-2"><div class="p-3 rounded-lg ${k.deuda>0?'bg-rose-50':'bg-slate-50'}"><span class="small">Le debés</span><div class="font-bold money">${money(k.deuda)}</div></div><div class="p-3 rounded-lg ${k.aFavor>0?'bg-emerald-50':'bg-slate-50'}"><span class="small">A tu favor</span><div class="font-bold money">${money(k.aFavor)}</div></div>${chqTileFicha(p.id)}<div class="p-3 rounded-lg bg-slate-50"><span class="small">Sin confirmar</span><div class="font-bold money">${money(k.montoSinConf)}</div></div></div>
   ${dueno?`<div class="flex flex-wrap gap-2"><button type="button" onclick="finpAbrirPagar(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💸 Pagar</button><button type="button" onclick="chqAbrirEmitir(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💳 Pagar con cheques</button><button type="button" onclick="finpAbrirDeudaPrevia(${p.id})" class="bg-slate-600 text-white px-3 py-2 rounded-lg text-sm">📝 Deuda anterior${k.siPend>0?' ('+money(k.siPend)+')':''}</button>${k.sinConf>0?`<button type="button" onclick="finpWhatsPagos(${p.id})" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm">📲 Pedir confirmación</button>`:''}</div>`:''}
-  ${(pend.length||k.siPend>0)?`<div><b>Pendiente de pago</b><div class="mt-1 max-h-48 overflow-auto">${k.siPend>0?`<div class="border-b py-2 flex justify-between gap-2 text-sm"><span>Deuda anterior al sistema</span><b class="money">${money(k.siPend)}</b></div>`:''}${pend.map(f=>`<div class="border-b py-2 flex justify-between gap-2 text-sm items-center"><span>${f.fecha?finpFechaCorta(String(f.fecha).slice(0,10)):''} · ${esc(String(f.producto).slice(0,34))}${f.comprobante?' · '+esc(f.comprobante):''}<br><span class="small">${f.estado==='parcial'?'pago parcial · ':''}hace ${f.dias||0} día(s)${chqComprometido(f.id)>0?` · <b>cheques emitidos ${money(chqComprometido(f.id))}</b>`:''}</span></span><span class="text-right"><b class="money">${money(f.saldo)}</b>${dueno?`<br><button type="button" onclick="finpAbrirPagar(${p.id},${f.id})" class="text-blue-600 text-xs">Pagar</button>${k.aFavor>0?` <button type="button" onclick="finpUsarSaldo(${p.id},${f.id})" class="text-emerald-700 text-xs">Usar saldo a favor</button>`:''}`:''}</span></div>`).join('')}</div></div>`:''}
-  ${chqFichaHTML(p,dueno)}<div><b>Pagos</b><div class="mt-1 max-h-56 overflow-auto">${pagos.map(g=>{const libre=finpLibreDe(g);const tipo=g.origen==='cheque'?esc(g.ref||'Cheque'):g.origen==='directo'?'Cliente pagó directo':g.origen==='regularizacion'?'Regularización':'Pago desde '+esc(g.medio||'cuenta');return `<div class="border-b py-2 flex justify-between gap-2 text-sm items-center ${g.anulado?'opacity-50':''}"><span>${finpFechaCorta(g.fecha)} · ${tipo}${g.ref&&g.origen!=='cheque'?' · ref: '+esc(g.ref):''}${g.anulado?' · <b>anulado</b>':''}<br>${g.origen==='directo'&&!g.anulado?`<span class="fp-chip ${g.estado==='confirmado'?'fp-ok':(finpDias(g.fecha)>7?'fp-bad':'fp-warn')}">${g.estado==='confirmado'?'confirmado':'sin confirmar · hace '+finpDias(g.fecha)+' d'}</span>`:''}${libre>0?`<span class="fp-chip fp-ok">${money(libre)} a favor</span>`:''}</span><span class="text-right"><b class="money">${money(g.monto)}</b>${dueno&&!g.anulado?`<br>${g.origen==='directo'?`<button type="button" onclick="finpConfirmar(${g.id},${p.id},${g.estado==='confirmado'?'false':'true'})" class="text-emerald-700 text-xs">${g.estado==='confirmado'?'Desmarcar confirmación':'✓ Marcar confirmado'}</button> · `:''}${g.origen==='cheque'?'<span class="small">se maneja desde el cheque</span>':`<button type="button" onclick="finpAnular(${g.id},${p.id})" class="text-rose-600 text-xs">Anular</button>`}`:''}</span></div>`}).join('')||'<div class="text-slate-400 text-sm">Todavía no hay pagos cargados.</div>'}</div></div>`;
+  ${(pend.length||k.siPend>0)?`<div><b>Pendiente de pago</b><div class="mt-1 max-h-48 overflow-auto">${k.siPend>0?`<div class="border-b py-2 flex justify-between gap-2 text-sm"><span>Deuda anterior al sistema</span><b class="money">${money(k.siPend)}</b></div>`:''}${pend.map(f=>`<div class="border-b py-2 flex justify-between gap-2 text-sm items-center"><span>${f.fecha?finpFechaCorta(String(f.fecha).slice(0,10)):''} · ${esc(String(f.producto).slice(0,34))}${f.comprobante?' · '+esc(f.comprobante):''}<br><span class="small">${f.estado==='parcial'?'pago parcial · ':''}hace ${f.dias||0} día(s)${factVencChip(f.id)}${chqComprometido(f.id)>0?` · <b>cheques emitidos ${money(chqComprometido(f.id))}</b>`:''}</span></span><span class="text-right"><b class="money">${money(f.saldo)}</b>${dueno?`<br><button type="button" onclick="finpAbrirPagar(${p.id},${f.id})" class="text-blue-600 text-xs">Pagar</button>${k.aFavor>0?` <button type="button" onclick="finpUsarSaldo(${p.id},${f.id})" class="text-emerald-700 text-xs">Usar saldo a favor</button>`:''}`:''}</span></div>`).join('')}</div></div>`:''}
+  ${chqFichaHTML(p,dueno)}<div><b>Pagos</b><div class="mt-1 max-h-56 overflow-auto">${pagos.map(g=>{const libre=finpLibreDe(g);const tipo=g.origen==='cheque'?esc(g.ref||'Cheque'):g.origen==='directo'?'Cliente pagó directo':g.origen==='regularizacion'?'Regularización':'Pago desde '+esc(g.medio||'cuenta');return `<div class="border-b py-2 flex justify-between gap-2 text-sm items-center ${g.anulado?'opacity-50':''}"><span>${finpPagoTextoHTML(g,`${finpFechaCorta(g.fecha)} · ${tipo}${g.ref&&g.origen!=='cheque'?' · ref: '+esc(g.ref):''}`)}${g.anulado?' · <b>anulado</b>':''}<br>${g.origen==='directo'&&!g.anulado?`<span class="fp-chip ${g.estado==='confirmado'?'fp-ok':(finpDias(g.fecha)>7?'fp-bad':'fp-warn')}">${g.estado==='confirmado'?'confirmado':'sin confirmar · hace '+finpDias(g.fecha)+' d'}</span>`:''}${libre>0?`<span class="fp-chip fp-ok">${money(libre)} a favor</span>`:''}</span><span class="text-right"><b class="money">${money(g.monto)}</b>${dueno&&!g.anulado?`<br>${g.origen==='directo'?`<button type="button" onclick="finpConfirmar(${g.id},${p.id},${g.estado==='confirmado'?'false':'true'})" class="text-emerald-700 text-xs">${g.estado==='confirmado'?'Desmarcar confirmación':'✓ Marcar confirmado'}</button> · `:''}${g.origen==='cheque'?'<span class="small">se maneja desde el cheque</span>':`<button type="button" onclick="finpAnular(${g.id},${p.id})" class="text-rose-600 text-xs">Anular</button>`}`:''}</span></div>`}).join('')||'<div class="text-slate-400 text-sm">Todavía no hay pagos cargados.</div>'}</div></div>`;
  }
  abrirModal(`🏭 ${esc(p.nombre)}`,`<div class="space-y-4">${fin}<div class="grid grid-cols-2 gap-2"><div class="p-3 rounded-lg bg-slate-50"><span class="small">Total histórico</span><div class="font-bold money">${money(total)}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Compras</span><div class="font-bold">${cs.length}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Unidades</span><div class="font-bold">${un}</div></div><div class="p-3 rounded-lg bg-slate-50"><span class="small">Última compra</span><div class="font-bold">${ult?fecha(ult.fecha):'—'}</div></div></div><div><b>Contacto</b><div class="small mt-1">${esc(p.contacto||'Sin contacto cargado')}${p.cuit?' · CUIT '+esc(p.cuit):''}</div></div><div><b>Compras</b><div class="mt-2 max-h-72 overflow-auto">${movs||'<div class="text-slate-400">Sin compras registradas.</div>'}</div></div></div>`);
 }
@@ -4651,7 +4676,7 @@ function chqChipCompra(c){
  const pd=chqPorDebitar(c.id);if(!(pd>0))return '';
  return `<span class="fp-chip fp-warn">cheques por debitar ${money(pd)}</span>`;
 }
-function finpChipCompra(c){return finpChipCompra0(c)+chqChipCompra(c)}
+function finpChipCompra(c){return finpChipCompra0(c)+chqChipCompra(c)+factChipsCompra(c)}
 
 /* ---- Caja: cheques por debitar y saldo proyectado de cada cuenta ---- */
 function chqLineaCuenta(cuentaId){
@@ -4764,6 +4789,373 @@ async function buscarClienteVenta(){
  return vDocMsg('No está en tus clientes. Para traer el nombre desde ARCA hace falta el CUIT completo (11 dígitos).','aviso');
 }
 
+/* ---- COMPRAS: datos de factura, vencimientos y carga desde PDF / foto (QR de ARCA) ---- */
+const FACT={cola:[],libs:{},seq:0,procesando:false};
+const FACT_LIBS={
+ zxing:'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js',
+ jsqr:'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+ pdf:'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js',
+ pdfWorker:'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.worker.min.js'
+};
+const FACT_TIPOS={'1':'A','6':'B','11':'C','51':'M','201':'A','206':'B','211':'C','2':'ND','7':'ND','12':'ND','52':'ND','202':'ND','207':'ND','212':'ND'};
+const FACT_NC={'3':1,'8':1,'13':1,'53':1,'203':1,'208':1,'213':1};
+const FACT_TIPO_OPC=[['','— Tipo —'],['A','Factura A'],['B','Factura B'],['C','Factura C'],['M','Factura M'],['ND','Nota de débito'],['X','Informal (X, remito, presupuesto)'],['otro','Otro']];
+
+/* ---------- utilidades ---------- */
+function factScript(url){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=url;s.onload=()=>ok();s.onerror=()=>err(new Error('No se pudo cargar una librería ('+url.split('/').slice(-3,-2)[0]+'). Revisá la conexión a internet.'));document.head.appendChild(s)})}
+function factLib(n){if(!FACT.libs[n])FACT.libs[n]=factScript(FACT_LIBS[n]).catch(e=>{delete FACT.libs[n];throw e});return FACT.libs[n]}
+function factSumarDias(iso,n){const p=String(iso).split('-').map(Number);return new Date(Date.UTC(p[0],p[1]-1,p[2]+n)).toISOString().slice(0,10)}
+function factDiasHasta(iso){const p=String(iso).slice(0,10).split('-').map(Number),h=fechaLocalHoy().split('-').map(Number);return Math.round((Date.UTC(p[0],p[1]-1,p[2])-Date.UTC(h[0],h[1]-1,h[2]))/864e5)}
+function factNum(s){
+ let t=String(s==null?'':s).replace(/[^\d.,-]/g,'');if(!t)return NaN;
+ if(/^-?\d{1,3}([.,]\d{3})+$/.test(t))return Number(t.replace(/[.,]/g,''));
+ const c=t.lastIndexOf(','),p=t.lastIndexOf('.');
+ if(c>p)t=t.replace(/\./g,'').replace(',','.');else if(p>c)t=t.replace(/,/g,'');
+ return Number(t);
+}
+function factSoloDig(s){return String(s||'').replace(/\D/g,'')}
+function factCuitValido(c){const d=factSoloDig(c).split('').map(Number);if(d.length!==11)return false;const w=[5,4,3,2,7,6,5,4,3,2];const s=d.slice(0,10).reduce((a,x,i)=>a+x*w[i],0);let r=11-s%11;if(r===11)r=0;if(r===10)r=9;return r===d[10]}
+function factCuitFmt(c){const d=factSoloDig(c);return d.length===11?d.slice(0,2)+'-'+d.slice(2,10)+'-'+d[10]:String(c||'')}
+function factNormNombre(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(s\.?r\.?l\.?|s\.?a\.?s?\.?|s\.?a\.?|srl|sas|sa)\b/g,' ').replace(/[^a-z0-9]/g,'')}
+function factMisCuits(){try{const a=JSON.parse(localStorage.getItem('crm_mis_cuits')||'[]');return Array.isArray(a)?a:[]}catch(_){return []}}
+function factAprenderCuit(c){const d=factSoloDig(c);if(d.length!==11)return;try{if(!factMisCuits().length)localStorage.setItem('crm_mis_cuits',JSON.stringify([d]))}catch(_){}}
+function factProvPorCuit(c){const d=factSoloDig(c);if(!d)return null;return (state.proveedores||[]).find(p=>factSoloDig(p.cuit)===d)||null}
+function factProvPorNombre(n){const k=factNormNombre(n);if(k.length<3)return null;return (state.proveedores||[]).find(p=>{const q=factNormNombre(p.nombre);return q.length>=3&&(q===k||k.includes(q)||q.includes(k))})||null}
+function factComprobanteTxt(tipo,pto,nro){return `${tipo||''} ${String(pto).padStart(5,'0')}-${String(nro).padStart(8,'0')}`.trim()}
+
+/* ---------- QR de ARCA ---------- */
+function factParseQR(txt){
+ const m=String(txt||'').match(/[?&]p=([A-Za-z0-9_\-+\/=%]+)/);if(!m)return null;
+ let b=m[1];try{b=decodeURIComponent(b)}catch(_){}
+ b=b.replace(/-/g,'+').replace(/_/g,'/');b+='='.repeat((4-b.length%4)%4);
+ let j;try{j=JSON.parse(atob(b))}catch(_){return null}
+ if(!j||!j.cuit||!j.nroCmp||!j.importe)return null;
+ return j;
+}
+async function factLeerQR(canvas){
+ const W=canvas.width,H=canvas.height;
+ const zona=(fx,fy,fw,fh,esc)=>{const x=Math.floor(W*fx),y=Math.floor(H*fy),w=Math.max(8,Math.floor(W*fw)),h=Math.max(8,Math.floor(H*fh));
+  const t=document.createElement('canvas');t.width=Math.round(w*esc);t.height=Math.round(h*esc);const c=t.getContext('2d');c.imageSmoothingEnabled=true;c.drawImage(canvas,x,y,w,h,0,0,t.width,t.height);return c.getImageData(0,0,t.width,t.height)};
+ let usarZ=false;try{await factLib('zxing');usarZ=!!window.ZXingWASM}catch(_){}
+ if(!usarZ){try{await factLib('jsqr')}catch(_){}}
+ if(!usarZ&&!window.jsQR)throw new Error('No se pudo cargar el lector de QR.');
+ const leer=async img=>{
+  if(usarZ){const r=await window.ZXingWASM.readBarcodes(img,{formats:['QRCode'],tryHarder:true,tryRotate:true,tryInvert:true,tryDownscale:true,maxNumberOfSymbols:1});return r&&r.length?r[0].text:null}
+  const q=window.jsQR(img.data,img.width,img.height,{inversionAttempts:'attemptBoth'});return q?q.data:null};
+ const rects=[[0,0,1,1],[0,.5,1,.5],[0,.5,.5,.5],[.5,.5,.5,.5],[0,0,1,.5],[0,0,.5,.5],[.5,0,.5,.5]];
+ for(const esc of [1,2]){for(const r of rects){
+  if(esc===2&&r[2]*W>1600)continue;
+  const t=await leer(zona(r[0],r[1],r[2],r[3],esc));
+  if(t){const j=factParseQR(t);if(j)return j}
+ }}
+ return null;
+}
+
+/* ---------- lectura de archivos ---------- */
+function factImagen(file){return new Promise((ok,err)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>ok({im,u});im.onerror=()=>{URL.revokeObjectURL(u);err(new Error('No se pudo abrir la imagen.'))};im.src=u})}
+function factCanvasDe(im,max){let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);return c}
+function factLineas(items){const f={};items.forEach(it=>{if(!it.str||!it.transform)return;const y=Math.round(it.transform[5]/3);(f[y]=f[y]||[]).push(it)});
+ return Object.keys(f).map(Number).sort((a,b)=>b-a).map(y=>f[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean).join('\n')}
+async function factLeerPDF(file){
+ await factLib('pdf');window.pdfjsLib.GlobalWorkerOptions.workerSrc=FACT_LIBS.pdfWorker;
+ const doc=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+ let texto='',qr=null,thumb='';
+ for(let p=1;p<=Math.min(doc.numPages,3);p++){
+  const page=await doc.getPage(p);
+  try{texto+=factLineas((await page.getTextContent()).items)+'\n'}catch(_){}
+  const dib=async esc=>{const vp=page.getViewport({scale:esc}),c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c};
+  if(!qr){for(const esc of [2.2,3.5]){const c=await dib(esc);if(p===1&&!thumb){const t=document.createElement('canvas');t.width=Math.round(c.width/2);t.height=Math.round(c.height/2);t.getContext('2d').drawImage(c,0,0,t.width,t.height);thumb=t.toDataURL('image/jpeg',.7)}qr=await factLeerQR(c);if(qr)break}}
+  else if(p===1&&!thumb){const c=await dib(1.2);thumb=c.toDataURL('image/jpeg',.7)}
+ }
+ return {texto,qr,thumb,paginas:doc.numPages};
+}
+async function factLeerFoto(file){
+ const {im,u}=await factImagen(file);
+ try{const c=factCanvasDe(im,3000);const qr=await factLeerQR(c);return {texto:'',qr,thumb:u,paginas:1,urlPropia:true}}
+ catch(e){URL.revokeObjectURL(u);throw e}
+}
+
+/* ---------- datos que no vienen en el QR: vencimiento, neto e IVA ---------- */
+function factParseTexto(t,total){
+ const o={};t=String(t||'');
+ for(const ln of t.split('\n')){
+  if(/cae/i.test(ln))continue;
+  const m=ln.match(/(?:vencimiento|vto\.?|vence)[^\d\n]{0,30}(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/i);
+  if(m){let a=m[3].length===2?'20'+m[3]:m[3];const iso=`${a}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;if(!isNaN(new Date(iso)))o.vence=iso;break}
+ }
+ const pl=t.match(/(\d{1,3})\s*d[ií]as?\s*(?:fecha\s*(?:de\s*)?fa|f\.?\s*f\b)/i);if(pl)o.plazo=Number(pl[1]);
+ if(total>0){
+  const nums=(t.match(/\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?!\d)/g)||[]).map(factNum).filter(x=>x>0);
+  for(const a of nums){const b=Math.round((total-a)*100)/100;if(b<=0)continue;
+   if(nums.some(x=>Math.abs(x-b)<0.011)&&[0.21,0.105,0.27,0.025].some(r=>Math.abs(b/a-r)<0.0015)){o.neto=a;o.iva=b;break}}
+ }
+ return o;
+}
+function factDatosDeTexto(t){ // PDF digital sin QR: lectura básica, siempre para revisar
+ const o={};t=String(t||'');
+ const n=t.match(/(?:n[úu]mero|n[°º]|nro\.?)\s*:?\s*(\d{4,5})\s*-\s*(\d{8})/i);if(n){o.pto=Number(n[1]);o.nro=Number(n[2])}
+ const f=t.match(/fecha(?:\s+de\s+emisi[óo]n)?\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);if(f)o.fecha=`${f[3]}-${f[2]}-${f[1]}`;
+ const tot=[...t.matchAll(/total[^\d\n]{0,12}\$?\s*(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})/gi)].pop();if(tot)o.total=factNum(tot[1]);
+ const c=t.match(/CAE\s*:?\s*(\d{14})/i);if(c)o.cae=c[1];
+ const cu=[...t.matchAll(/CUIT\s*:?\s*(\d{2}-?\d{8}-?\d)/gi)].map(x=>factSoloDig(x[1]));
+ if(cu.length)o.cuits=cu;
+ return o;
+}
+
+/* ---------- procesar la cola ---------- */
+async function factAgregar(files){
+ const arr=Array.from(files||[]);if(!arr.length)return;
+ for(const file of arr){
+  const esPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name),esImg=/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic)$/i.test(file.name);
+  const it={id:++FACT.seq,file,nombre:file.name,estado:'leyendo',origen:'manual',msg:'',esPdf,f:{tipo:'',comprobante:'',fecha:fechaLocalHoy(),vence:'',total:'',neto:'',iva:'',producto:'',cae:'',cuitEmisor:'',cuitReceptor:'',provId:'',provNombre:'',guardarCuit:true},avisos:[],thumb:'',sugerido:false};
+  if(!esPdf&&!esImg){it.estado='error';it.msg='Formato no admitido (usá PDF o foto).'}
+  FACT.cola.push(it);
+ }
+ factRenderLista();
+ if(FACT.procesando)return;FACT.procesando=true;
+ try{for(const it of FACT.cola.filter(x=>x.estado==='leyendo'))await factProcesar(it)}finally{FACT.procesando=false}
+}
+async function factProcesar(it){
+ try{
+  const r=it.esPdf?await factLeerPDF(it.file):await factLeerFoto(it.file);
+  it.thumb=r.thumb||'';it.paginas=r.paginas;
+  const f=it.f;let txt=r.texto||'';
+  if(r.qr){
+   const q=r.qr;it.origen='qr';it.qr=q;
+   if(FACT_NC[String(q.tipoCmp)]){it.nc=true}
+   f.tipo=FACT_TIPOS[String(q.tipoCmp)]||'otro';
+   f.fecha=String(q.fecha||f.fecha).slice(0,10);f.total=String(q.importe);
+   f.cae=String(q.codAut||'');f.cuitEmisor=String(q.cuit||'');f.cuitReceptor=String(q.nroDocRec||'');
+   f.comprobante=factComprobanteTxt(f.tipo==='otro'?'':f.tipo,q.ptoVta,q.nroCmp);
+   if(q.moneda&&q.moneda!=='PES')it.avisos.push({t:'err',m:'La factura está en moneda extranjera ('+q.moneda+'). Todavía no se puede cargar así: registrala a mano en pesos.'});
+  }else if(txt.trim().length>40){
+   const d=factDatosDeTexto(txt);
+   if(d.total||d.nro){it.origen='texto';
+    if(d.fecha)f.fecha=d.fecha;if(d.total)f.total=String(d.total);if(d.cae)f.cae=d.cae;
+    if(d.pto&&d.nro)f.comprobante=factComprobanteTxt('',d.pto,d.nro);
+    const emisor=(d.cuits||[]).find(c=>!factMisCuits().includes(c));if(emisor)f.cuitEmisor=emisor;
+    it.avisos.push({t:'warn',m:'No encontré el QR de ARCA en este PDF: leí los datos del texto. Revisá bien número, fecha y total.'})}
+  }
+  if(it.origen==='manual')it.avisos.push({t:'info',m:it.esPdf?'No pude leer este PDF automáticamente. Completá los datos mirando el documento.':'No pude leer el QR de esta foto (si está borroso o chico no se lee). Completá los datos mirando la imagen; si la sacás de nuevo más cerca y plana, puede leerse.'});
+  if(it.origen!=='manual'){
+   const tx=factParseTexto(txt,Number(f.total));
+   if(tx.vence)f.vence=tx.vence;else if(tx.plazo)f.vence=factSumarDias(f.fecha,tx.plazo);
+   if(tx.neto){f.neto=String(tx.neto);f.iva=String(tx.iva)}
+   if(tx.vence||tx.plazo)it.venceDe=tx.vence?'del documento':`${tx.plazo} días desde la fecha de la factura`;
+  }
+  f.producto=f.comprobante?(f.tipo==='X'?'Comprobante ':'Factura ')+f.comprobante:'';
+  factResolverProveedor(it);factChequear(it);
+  it.estado='listo';
+ }catch(e){it.estado='error';it.msg=String(e&&e.message||e)}
+ factRenderLista();
+ if(it.estado==='listo'&&it.f.cuitEmisor&&!it.f.provId)factBuscarNombreARCA(it);
+}
+function factResolverProveedor(it){
+ const f=it.f;const p=factProvPorCuit(f.cuitEmisor);
+ if(p){f.provId=String(p.id);it.provPor='cuit'}else{f.provId=''}
+}
+async function factBuscarNombreARCA(it){
+ const f=it.f;if(!factCuitValido(f.cuitEmisor)||typeof arcaPadronPersona!=='function')return;
+ try{
+  const per=await arcaPadronPersona(factSoloDig(f.cuitEmisor));
+  const nombre=String(per.nombre||per.razon_social||'').trim();if(!nombre)return;
+  it.nombreARCA=nombre;
+  if(!f.provId&&!f.provNombre){
+   const s=factProvPorNombre(nombre);
+   if(s){f.provId=String(s.id);it.provPor='nombre';it.sugerido=true}else{f.provId='__nuevo__';f.provNombre=nombre}
+  }
+ }catch(_){if(!f.provId){f.provId='__nuevo__'}}
+ if(it.estado==='listo')factRenderCard(it.id);
+}
+function factChequear(it){
+ const f=it.f,av=it.avisos.filter(a=>!a.auto);const nuevos=[];
+ const A=(t,m)=>nuevos.push({t,m,auto:1});
+ if(it.nc)A('err','Es una nota de crédito: no se carga como compra (restaría deuda). Aplicala desde el proveedor cuando esté disponible.');
+ if(f.cae&&(state.compras||[]).some(c=>c.cae&&c.cae===f.cae))A('err','Esta factura ya está cargada (mismo CAE).');
+ else if(f.comprobante){const pid=f.provId&&f.provId!=='__nuevo__'?String(f.provId):null;const n=f.comprobante.replace(/\s+/g,'').toLowerCase();
+  if(pid&&(state.compras||[]).some(c=>String(c.proveedorId)===pid&&String(c.comprobante||'').replace(/\s+/g,'').toLowerCase()===n))A('warn','Ya hay una compra de este proveedor con ese número de comprobante.')}
+ if(f.cuitReceptor&&factMisCuits().length&&!factMisCuits().includes(factSoloDig(f.cuitReceptor)))A('warn','La factura está a nombre de otro CUIT ('+factCuitFmt(f.cuitReceptor)+'), distinto del de tu negocio.');
+ if(f.cuitEmisor&&!factCuitValido(f.cuitEmisor))A('warn','El CUIT del emisor no es válido.');
+ const tot=Number(f.total);
+ if(it.origen==='qr'&&f.neto&&f.iva&&tot>0&&Math.abs(Number(f.neto)+Number(f.iva)-tot)>0.05)A('info','Neto + IVA no suma el total (puede haber flete o percepciones). Se guarda el total.');
+ it.avisos=av.concat(nuevos);
+}
+
+/* ---------- pantalla ---------- */
+function factAbrir(){
+ if(!puede('compras'))return alert('Tu usuario no puede cargar compras.');
+ if(!FIN2.ok)return alert('Para cargar facturas falta correr migracion_finanzas_f2.sql en Supabase.');
+ abrirModal('📥 Cargar facturas',`<div class="space-y-3">
+  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT. Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
+  <label class="block border-2 border-dashed rounded-lg p-4 text-center cursor-pointer" ondragover="event.preventDefault()" ondrop="event.preventDefault();factAgregar(event.dataTransfer.files)" style="border-color:#475569"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="factAgregar(this.files);this.value=''"><b>📎 Tocá para elegir archivos</b><div class="small text-slate-500">o arrastralos acá</div></label>
+  <div id="factLista" class="space-y-3"></div></div>`);
+ factRenderLista();
+}
+function factRenderLista(){const el=document.getElementById('factLista');if(!el)return;el.innerHTML=FACT.cola.map(it=>`<div id="factCard${it.id}">${factCardHTML(it)}</div>`).join('')||'<div class="small text-slate-400">Todavía no elegiste archivos.</div>'}
+function factRenderCard(id){const it=FACT.cola.find(x=>x.id===id),el=document.getElementById('factCard'+id);if(it&&el)el.innerHTML=factCardHTML(it)}
+function factAvisoHTML(a){const col=a.t==='err'?'#fb7185':a.t==='warn'?'#fbbf24':'#94a3b8';return `<div class="small" style="color:${col}">${a.t==='err'?'⛔':a.t==='warn'?'⚠️':'ℹ️'} ${esc(a.m)}</div>`}
+function factCardHTML(it){
+ const f=it.f,n=it.id;
+ const cab=`<div class="flex justify-between gap-2 items-start"><div class="min-w-0"><b class="break-all">${esc(it.nombre)}</b><div class="small text-slate-500">${it.estado==='leyendo'?'⏳ Leyendo...':it.estado==='registrada'?'✅ Registrada':it.estado==='error'?'⛔ '+esc(it.msg):it.origen==='qr'?'✅ QR de ARCA leído':it.origen==='texto'?'🟡 Leído del texto (revisar)':'✍️ Carga asistida'}</div></div>${it.estado!=='registrada'?`<button type="button" onclick="factQuitar(${n})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700" style="flex:none">Quitar</button>`:''}</div>`;
+ if(it.estado==='leyendo'||it.estado==='error'||it.estado==='registrada')return `<div class="border rounded-lg p-3 space-y-2">${cab}${it.estado==='registrada'?`<div class="small">${esc(it.resumen||'')}</div>`:''}</div>`;
+ const prov=(state.proveedores||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+ const sel=`<select id="fc${n}_prov" onchange="factCambiarProv(${n})" class="border p-2 rounded w-full"><option value="">— Elegí el proveedor —</option>${prov.map(p=>`<option value="${p.id}" ${String(f.provId)===String(p.id)?'selected':''}>${esc(p.nombre)}${p.cuit?'':' (sin CUIT)'}</option>`).join('')}<option value="__nuevo__" ${f.provId==='__nuevo__'?'selected':''}>➕ Crear proveedor nuevo…</option></select>`;
+ const nuevo=f.provId==='__nuevo__'?`<div class="grid grid-cols-2 gap-2 mt-2"><input id="fc${n}_pnom" class="border p-2 rounded" placeholder="Nombre del proveedor" value="${esc(f.provNombre)}"><input id="fc${n}_pcuit" class="border p-2 rounded" placeholder="CUIT" value="${esc(f.cuitEmisor)}"></div>`:'';
+ const provHint=f.provId&&f.provId!=='__nuevo__'?(it.provPor==='cuit'?'<div class="small" style="color:#34d399">✓ Proveedor encontrado por CUIT</div>':it.sugerido?'<div class="small" style="color:#fbbf24">Sugerido por el nombre. Confirmá que sea el correcto.</div>':(f.cuitEmisor?'<div class="small text-slate-500">Se va a guardar el CUIT en este proveedor.</div>':'')):(f.cuitEmisor&&f.provId!=='__nuevo__'?`<div class="small text-slate-500">No hay un proveedor con el CUIT ${esc(factCuitFmt(f.cuitEmisor))}${it.nombreARCA?` (ARCA: ${esc(it.nombreARCA)})`:''}. Elegilo de la lista o creá uno nuevo.</div>`:'');
+ const tipoSel=`<select id="fc${n}_tipo" class="border p-2 rounded w-full">${FACT_TIPO_OPC.map(o=>`<option value="${o[0]}" ${f.tipo===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`;
+ const prev=it.thumb?`<div><img src="${it.thumb}" alt="Vista previa" onclick="factAbrirOriginal(${n})" style="max-width:100%;max-height:${it.origen==='manual'?460:170}px;cursor:zoom-in;border-radius:6px;border:1px solid #475569"><div class="small text-slate-500">Tocá la imagen para verla completa.</div></div>`:'';
+ const plazos=[5,7,15,30].map(d=>`<button type="button" onclick="factPlazo(${n},${d})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700">+${d} d</button>`).join(' ');
+ const form=`<div class="space-y-2">
+  <div><label class="small text-slate-500">Proveedor</label>${sel}${nuevo}${provHint}</div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Tipo</label>${tipoSel}</div><div><label class="small text-slate-500">N° de comprobante</label><input id="fc${n}_comp" class="border p-2 rounded w-full" value="${esc(f.comprobante)}"></div></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Fecha de la factura</label><input id="fc${n}_fecha" type="date" class="border p-2 rounded w-full" value="${esc(f.fecha)}"></div><div><label class="small text-slate-500">Total ($)</label><input id="fc${n}_total" type="number" step="0.01" min="0" class="border p-2 rounded w-full" value="${esc(f.total)}"></div></div>
+  <div><label class="small text-slate-500">Vencimiento (opcional)</label><input id="fc${n}_vence" type="date" class="border p-2 rounded w-full" value="${esc(f.vence)}"><div class="flex flex-wrap gap-1 mt-1 items-center"><span class="small text-slate-500">Desde la fecha de factura:</span>${plazos}<button type="button" onclick="factPlazo(${n},0)" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700">Sin vencimiento</button></div>${it.venceDe?`<div class="small text-slate-500">Leído: ${esc(it.venceDe)}.</div>`:''}</div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Neto (opcional)</label><input id="fc${n}_neto" type="number" step="0.01" class="border p-2 rounded w-full" value="${esc(f.neto)}"></div><div><label class="small text-slate-500">IVA (opcional)</label><input id="fc${n}_iva" type="number" step="0.01" class="border p-2 rounded w-full" value="${esc(f.iva)}"></div></div>
+  <div><label class="small text-slate-500">Detalle</label><input id="fc${n}_prod" class="border p-2 rounded w-full" value="${esc(f.producto)}" placeholder="Ej: Factura A 00003-00016254"></div>
+ </div>`;
+ const av=it.avisos.map(factAvisoHTML).join('');
+ const bloqueado=it.avisos.some(a=>a.t==='err');
+ return `<div class="border rounded-lg p-3 space-y-3">${cab}<div class="${it.origen==='manual'&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">✅ Registrar compra (queda pendiente de pago)</button></div>`;
+}
+function factGuardarCampos(id){
+ const it=FACT.cola.find(x=>x.id===id);if(!it)return null;const g=k=>document.getElementById(`fc${id}_${k}`),f=it.f;
+ if(g('tipo')){f.tipo=g('tipo').value;f.comprobante=g('comp').value.trim();f.fecha=g('fecha').value;f.total=g('total').value;f.vence=g('vence').value;f.neto=g('neto').value;f.iva=g('iva').value;f.producto=g('prod').value.trim();f.provId=g('prov').value}
+ if(g('pnom')){f.provNombre=g('pnom').value.trim();f.cuitEmisor=g('pcuit').value.trim()||f.cuitEmisor}
+ return it;
+}
+function factCambiarProv(id){
+ const it=factGuardarCampos(id);if(!it)return;
+ if(it.f.provId==='__nuevo__'&&!it.f.provNombre)it.f.provNombre=it.nombreARCA||'';
+ it.provPor=null;it.sugerido=false;factChequear(it);factRenderCard(id);
+}
+function factPlazo(id,dias){const it=factGuardarCampos(id);if(!it)return;it.f.vence=dias&&it.f.fecha?factSumarDias(it.f.fecha,dias):'';it.venceDe='';factRenderCard(id)}
+function factQuitar(id){FACT.cola=FACT.cola.filter(x=>x.id!==id);factRenderLista()}
+function factAbrirOriginal(id){const it=FACT.cola.find(x=>x.id===id);if(!it)return;const u=URL.createObjectURL(it.file);window.open(u,'_blank')}
+
+/* ---------- archivos en Supabase Storage ---------- */
+async function factPreparar(file){
+ if(!/^image\//.test(file.type))return {blob:file,ext:(file.name.split('.').pop()||'pdf').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5)||'pdf',tipo:file.type||'application/pdf'};
+ const {im,u}=await factImagen(file);
+ try{const c=factCanvasDe(im,1800);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return {blob:blob||file,ext:'jpg',tipo:'image/jpeg'}}finally{URL.revokeObjectURL(u)}
+}
+async function factSubirArchivo(file){
+ if(file.size>15*1024*1024)throw new Error('El archivo pesa más de 15 MB.');
+ const p=await factPreparar(file),h=new Date();
+ const id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
+ const ruta=`${h.getFullYear()}/${String(h.getMonth()+1).padStart(2,'0')}/${id}.${p.ext}`;
+ const {error}=await supabaseClient.storage.from('facturas').upload(ruta,p.blob,{contentType:p.tipo,upsert:false});
+ if(error){const m=String(error.message||error);throw new Error(/bucket not found|not found/i.test(m)?'Falta correr migracion_compras_facturas.sql en Supabase (no existe la carpeta de facturas).':'No se pudo subir el archivo: '+m)}
+ return ruta;
+}
+async function factBorrarArchivo(ruta){if(!ruta)return;try{await supabaseClient.storage.from('facturas').remove([ruta])}catch(_){}}
+async function factVerArchivo(id){
+ const c=(state.compras||[]).find(x=>String(x.id)===String(id));if(!c||!c.archivo)return;
+ const w=window.open('','_blank');
+ try{const {data,error}=await supabaseClient.storage.from('facturas').createSignedUrl(c.archivo,300);if(error)throw error;if(w)w.location.href=data.signedUrl;else window.location.href=data.signedUrl}
+ catch(e){if(w)w.close();alert('No se pudo abrir el archivo: '+(e.message||e))}
+}
+
+/* ---------- registrar ---------- */
+function factMsgError(e){const m=String(e&&e.message||e);if(/compras_cae_uk|duplicate key/i.test(m))return 'Esta factura ya está cargada (mismo CAE).';return m}
+async function factRegistrar(id){
+ const it=factGuardarCampos(id);if(!it||it.estado!=='listo')return;const f=it.f;
+ const falla=m=>alert(m);
+ if(it.nc)return falla('Una nota de crédito no se carga como compra.');
+ if(!f.provId)return falla('Elegí el proveedor.');
+ if(f.provId==='__nuevo__'&&!f.provNombre)return falla('Escribí el nombre del proveedor nuevo.');
+ const total=Math.round((Number(f.total)||0)*100)/100;if(!(total>0))return falla('Poné el total de la factura.');
+ if(!f.fecha)return falla('Poné la fecha de la factura.');
+ if(f.fecha>fechaLocalHoy())return falla('La fecha de la factura no puede ser futura.');
+ if(f.vence&&f.vence<f.fecha)return falla('El vencimiento no puede ser anterior a la fecha de la factura.');
+ if(it.avisos.some(a=>a.t==='err'))return falla('Hay un problema que impide registrarla: '+it.avisos.find(a=>a.t==='err').m);
+ if(it.avisos.some(a=>a.t==='warn'&&/mismo número|número de comprobante/.test(a.m))&&!confirm('Ya hay una compra de este proveedor con ese número de comprobante. ¿Cargarla igual?'))return;
+ if(window.__factSeen&&!window.__factMig)return falla('Falta correr migracion_compras_facturas.sql en Supabase: sin eso no se guardan fecha de factura ni vencimiento.');
+ const btn=document.getElementById(`fc${id}_btn`);if(btn){btn.disabled=true;btn.textContent='Guardando...'}
+ let ruta=null,provId=f.provId;
+ try{
+  if(provId==='__nuevo__'){
+   const cu=factSoloDig(f.cuitEmisor);
+   const p=await dbInsert('proveedores',{nombre:f.provNombre,contacto:'',cuit:cu||null});provId=String(p.id);
+  }
+  ruta=await factSubirArchivo(it.file);
+  const compra={fecha:fechaHoraLocal(f.fecha),producto:f.producto||('Factura '+f.comprobante).trim()||'Factura',cantidad:1,costo:total,total,medio:'Crédito proveedor',comprobante:f.comprobante||null,fecha_factura:f.fecha,vencimiento:f.vence||null,tipo_comprobante:f.tipo||null,cae:f.cae||null,cuit_emisor:factSoloDig(f.cuitEmisor)||null,cuit_receptor:factSoloDig(f.cuitReceptor)||null,neto:f.neto!==''?Number(f.neto):null,iva:f.iva!==''?Number(f.iva):null,archivo:ruta};
+  await rpc('crm_crear_compra_v2',{p_compra:compra,p_proveedor_id:Number(provId),p_pago:null,p_stock_id:null,p_actualizar_costo:false,p_usar_saldo:false});
+  const prov=(state.proveedores||[]).find(p=>String(p.id)===String(provId));
+  if(f.cuitEmisor&&factCuitValido(f.cuitEmisor)&&prov&&!factSoloDig(prov.cuit)){try{await dbUpdate('proveedores',provId,{cuit:factSoloDig(f.cuitEmisor)})}catch(_){}}
+  factAprenderCuit(f.cuitReceptor);
+  await cargarSupabase(true,['compras','caja','proveedores']);try{await finpCargar()}catch(_){}
+  try{actualizarSelectProveedores();renderCompras()}catch(_){}
+  const nomP=((state.proveedores||[]).find(p=>String(p.id)===String(provId))||{}).nombre||f.provNombre;
+  it.estado='registrada';it.resumen=`${nomP} · ${f.comprobante||'sin número'} · ${money(total)}${f.vence?' · vence '+finpFechaCorta(f.vence):' · sin vencimiento'}`;
+  factRenderCard(id);
+ }catch(e){
+  console.error(e);if(ruta)factBorrarArchivo(ruta);
+  if(btn){btn.disabled=false;btn.textContent='✅ Registrar compra (queda pendiente de pago)'}
+  alert('No se registró la compra. No se guardó nada.\n\n'+factMsgError(e));
+ }
+}
+
+/* ---------- formulario manual de Compras: fecha, vencimiento, tipo y archivo ---------- */
+function factPlazoManual(){const s=document.getElementById('pVencePlazo'),d=Number(s?.value),ff=document.getElementById('pFechaFact')?.value||fechaLocalHoy();if(d){document.getElementById('pVence').value=factSumarDias(ff,d)}if(s)s.value=''}
+async function factLeerFormManual(){
+ const g=id=>document.getElementById(id);
+ const ff=(g('pFechaFact')?.value||'').trim(),ven=(g('pVence')?.value||'').trim(),tipo=(g('pTipoComp')?.value||'').trim(),file=g('pArchivo')?.files?.[0];
+ if(ff&&ff>fechaLocalHoy())throw new Error('La fecha de la factura no puede ser futura.');
+ if(ven&&ff&&ven<ff)throw new Error('El vencimiento no puede ser anterior a la fecha de la factura.');
+ if(ven&&!ff&&ven<fechaLocalHoy()&&!confirm('El vencimiento ya pasó. ¿Registrar la compra igual?'))throw new Error('Cancelado.');
+ const campos={};
+ if(ff)campos.fecha_factura=ff;if(ven)campos.vencimiento=ven;if(tipo)campos.tipo_comprobante=tipo;
+ if((ff||ven||tipo||file)&&window.__factSeen&&!window.__factMig)throw new Error('Falta correr migracion_compras_facturas.sql en Supabase: sin eso no se guardan fecha de factura, vencimiento ni archivo.');
+ if(file)campos.archivo=await factSubirArchivo(file);
+ return {fecha:ff||null,campos};
+}
+
+/* ---------- chips y avisos de vencimiento ---------- */
+function factVencChip(c){
+ if(c&&typeof c!=='object')c=(state.compras||[]).find(x=>String(x.id)===String(c));
+ if(!c||!c.vencimiento||!FIN2.ok)return '';
+ const x=FIN2.compras[String(c.id)];if(!x||!(x.saldo>0.004))return '';
+ const d=factDiasHasta(c.vencimiento),f=finpFechaCorta(c.vencimiento).slice(0,5);
+ if(d<0)return ` <span class="fp-chip fp-bad">vencida hace ${-d} d</span>`;
+ if(d===0)return ' <span class="fp-chip fp-bad">vence hoy</span>';
+ if(d<=7)return ` <span class="fp-chip fp-warn">vence ${d===1?'mañana':'en '+d+' d'} · ${f}</span>`;
+ return ` <span class="fp-chip fp-ok">vence ${f}</span>`;
+}
+function factChipsCompra(c){
+ let h=factVencChip(c);
+ if(c.tipoComp==='X')h+=' <span class="fp-chip fp-warn">informal</span>';
+ if(c.archivo)h+=` <button type="button" onclick="factVerArchivo('${c.id}')" class="fp-chip fp-ok" style="cursor:pointer" title="Ver la factura">📎</button>`;
+ return h;
+}
+function factBannerVenc(){
+ if(!FIN2.ok||!finpDueno())return '';
+ const pend=(state.compras||[]).filter(c=>!c.legacy&&FIN2.compras[String(c.id)]&&FIN2.compras[String(c.id)].saldo>0.004);
+ const con=pend.filter(c=>c.vencimiento).map(c=>({c,d:factDiasHasta(c.vencimiento),s:FIN2.compras[String(c.id)].saldo})).filter(x=>x.d<=7).sort((a,b)=>a.d-b.d);
+ const sin=pend.filter(c=>!c.vencimiento&&c.tipoComp);
+ if(!con.length&&!sin.length)return '';
+ const venc=con.filter(x=>x.d<0),totC=con.reduce((a,x)=>a+x.s,0);
+ let h='';
+ if(con.length){
+  h+=`<div class="card p-4 ${venc.length?'border border-rose-300 bg-rose-50 text-rose-900':'border border-amber-300 bg-amber-50 text-amber-900'}"><div class="font-semibold">📅 Facturas a pagar: ${venc.length?venc.length+' vencida(s)':''}${venc.length&&con.length>venc.length?' y ':''}${con.length>venc.length?(con.length-venc.length)+' por vencer esta semana':''} · ${money(totC)}</div>${con.slice(0,8).map(x=>`<div class="flex flex-wrap justify-between gap-2 items-center border-t py-1 text-sm"><span><button type="button" onclick="abrirFichaProveedor('${x.c.proveedorId}')" class="font-semibold text-left">${esc(x.c.proveedor)}</button> · ${esc(x.c.comprobante||x.c.producto)}${factVencChip(x.c)}</span><b class="money">${money(x.s)}</b></div>`).join('')}${con.length>8?`<div class="small mt-1">y ${con.length-8} más. Mirá la ficha de cada proveedor.</div>`:''}</div>`;
+ }
+ if(sin.length){
+  const t=sin.reduce((a,c)=>a+FIN2.compras[String(c.id)].saldo,0);
+  h+=`<div class="card p-4"><div class="font-semibold">📅 ${sin.length} factura(s) sin fecha de vencimiento · ${money(t)}</div><div class="small text-slate-500">No aparecen en los avisos de vencimiento. Siguen sumando en la deuda de cada proveedor.</div>${sin.slice(0,5).map(c=>`<div class="flex justify-between gap-2 border-t py-1 text-sm"><span><button type="button" onclick="abrirFichaProveedor('${c.proveedorId}')" class="font-semibold text-left">${esc(c.proveedor)}</button> · ${esc(c.comprobante||c.producto)}</span><b class="money">${money(FIN2.compras[String(c.id)].saldo)}</b></div>`).join('')}</div>`;
+ }
+ return h;
+}
+
+/* ---------- editar una compra: vencimiento, tipo y número de comprobante ---------- */
+function factCamposEdicionHTML(c){
+ return `<div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Vencimiento (vacío = sin fecha)</label><input id="ecVence" type="date" class="border p-2 rounded w-full" value="${esc(c.vencimiento||'')}"></div><div><label class="small text-slate-500">Tipo de comprobante</label><select id="ecTipoComp" class="border p-2 rounded w-full">${FACT_TIPO_OPC.map(o=>`<option value="${o[0]}" ${(c.tipoComp||'')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></div></div><div><label class="small text-slate-500">N° de comprobante</label><input id="ecComp" class="border p-2 rounded w-full" value="${esc(c.comprobante||'')}"></div>`;
+}
+function factCamposEdicionLeer(c){
+ const g=id=>document.getElementById(id);if(!g('ecVence'))return {};
+ const ven=g('ecVence').value||null,base=String(c.fechaFactura||c.fecha||'').slice(0,10);
+ if(ven&&base&&ven<base)throw new Error('El vencimiento no puede ser anterior a la fecha de la factura ('+finpFechaCorta(base)+').');
+ return {vencimiento:ven,tipo_comprobante:g('ecTipoComp').value||null,comprobante:g('ecComp').value.trim()||null};
+}
+
 /* ---- SKU ---- */
 function prSlug(t,max){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'').slice(0,max)}
 function prSkuColor(c){const p=String(c||'').split(/[\/\-]/).map(t=>t.trim()).filter(Boolean);return p.length>1?p.map(t=>prSlug(t,3)).join(''):prSlug(c,5)}
@@ -4856,7 +5248,7 @@ function venderStock(i){
    <input id="svDireccion" class="border p-2 rounded col-span-2" placeholder="Dirección">
    <select id="svCondIva" class="border p-2 rounded col-span-2"><option value="Consumidor Final">Consumidor Final</option><option value="Responsable Inscripto">Responsable Inscripto</option><option value="Monotributista">Monotributista</option><option value="Exento">Exento</option><option value="No Responsable">No Responsable</option></select>
   </div></div>
-  <div class="grid grid-cols-3 gap-2"><div><label class="small text-slate-500">Cantidad</label><input id="svCantidad" type="number" min="1" max="${x.cantidad}" value="1" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Precio unitario</label><input id="svPrecio" type="number" min="0" value="${x.precio}" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Medio de pago</label><select id="svMedio" class="border p-2 rounded w-full">${opcionesMedio('Efectivo')}</select></div></div>
+  <div class="grid grid-cols-3 gap-2"><div><label class="small text-slate-500">Cantidad</label><input id="svCantidad" type="number" min="1" max="${x.cantidad}" value="1" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Precio unitario</label><input id="svPrecio" type="number" min="0" value="${x.precio}" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Medio de pago</label><select id="svMedio" class="border p-2 rounded w-full"><option value="">— Elegir —</option>${opcionesMedio('')}</select></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Seña / pago ahora (vacío = total)</label><input id="svPago" type="number" min="0" class="border p-2 rounded w-full" placeholder="Total"></div><div class="small text-slate-500" style="align-self:end">Si cobrás menos que el total, el resto queda como saldo pendiente de la venta.</div></div>
   <textarea id="svNotas" class="border p-2 rounded w-full" rows="2" placeholder="Notas de la venta / facturación"></textarea>
   <button id="btnConfirmarVentaStock" onclick="confirmarVentaStock('${x.id}')" class="bg-emerald-600 text-white px-4 py-2 rounded w-full font-semibold">✅ Confirmar venta</button>
@@ -4868,6 +5260,7 @@ async function confirmarVentaStock(i){
  const nombre=svNombre.value.trim(),documento=svDocumento.value.trim(),telefono=svTelefono.value.trim(),email=svEmail.value.trim(),direccion=svDireccion.value.trim(),condicionIva=svCondIva.value;
  const cant=Math.max(1,+svCantidad.value||1),precio=Math.max(0,+svPrecio.value||0),medio=svMedio.value,notas=svNotas.value.trim();
  if(!nombre)return alert('Ingresá el nombre del comprador.');
+ if(!medio)return alert('Elegí el medio de pago.');
  if(cant>x.cantidad)return alert('Stock insuficiente.');
  if(precio<=0)return alert('Ingresá un precio de venta válido.');
  const total=redondear2(precio*cant),costo=redondear2(x.costo*cant),producto=[x.marca,x.modelo,x.variante].map(t=>String(t||'').trim()).filter(Boolean).join(' ');
@@ -5165,7 +5558,18 @@ function stockCoincidenteVenta(v){
  return null;
 }
 
+/* Nº de serie: si se escribe uno, se destilda "no tiene"; si se tilda "no tiene", se limpia el campo. */
+function vSinSerieSync(desdeCheck){
+ const cb=document.getElementById('vSinSerie'),inp=document.getElementById('vNroSerie');if(!cb||!inp)return;
+ if(desdeCheck){if(cb.checked)inp.value=''}
+ else if(inp.value.trim())cb.checked=false;
+ inp.style.outline='';cb.parentElement.style.color='';
+}
+function vMarcarFalta(id){const e=document.getElementById(id);if(!e)return;e.style.outline='2px solid #fb7185';e.scrollIntoView({block:'center',behavior:'smooth'});try{e.focus({preventScroll:true})}catch(_){}}
 async function guardarVenta(){
+ const elMedio=document.getElementById('vMedio');if(elMedio)elMedio.style.outline='';
+ if(elMedio&&!elMedio.value){vMarcarFalta('vMedio');return alert('Elegí el medio de pago.')}
+ if(tipoVentaActual()==='Bicicleta'&&!String(vNroSerie.value||'').trim()&&!document.getElementById('vSinSerie')?.checked){vMarcarFalta('vNroSerie');return alert('Falta el número de serie.\nSi esta bicicleta no lo tiene, tildá "Esta bicicleta no tiene número de serie".')}
  if(vCantidad.value!==''&&!(+vCantidad.value>0))return alert('La cantidad debe ser mayor a 0.');
  const cantidad=+vCantidad.value||1,total=(+vPrecio.value||0)*cantidad,costo=(+vCosto.value||0)*cantidad;if(total<=0)return alert('Precio inválido.');
  const sena=Math.max(0,+vSena.value||0);if(sena>total)return alert('La seña no puede ser mayor al total de la venta.');
@@ -5200,7 +5604,7 @@ async function guardarVenta(){
   const crearArmado=tipoVenta==='Bicicleta'&&document.getElementById('vCrearArmado')?.checked;
   const armadoModeloId=document.getElementById('vArmadoModelo')?.value||'';
   const armadoModelo=crearArmado&&armadoModeloId?modeloArmadoPorId(armadoModeloId):null;
-  vDocMsgLimpiar();['vCliente','vTelefono','vEmail','vDocumento','vMarca','vModelo','vProducto','vCosto','vPrecio','vNotas','vNroSerie','vMargen','vMarcaManual','vModeloManual','vFecha'].forEach(x=>document.getElementById(x).value='');vMarcaManual.classList.add('hidden');vModeloManual.classList.add('hidden');vSena.value=0;vCantidad.value=1;vProductoSelect.value='';if(document.getElementById('vStockOrigen'))document.getElementById('vStockOrigen').value='';if(document.getElementById('vNotas'))delete document.getElementById('vNotas').dataset.auto;llenarVariantesVenta();const ac=document.getElementById('vACuenta');if(ac)ac.checked=false;actualizarResumenPagoVenta();
+  vDocMsgLimpiar();['vCliente','vTelefono','vEmail','vDocumento','vMarca','vModelo','vProducto','vCosto','vPrecio','vNotas','vNroSerie','vMargen','vMarcaManual','vModeloManual','vFecha','vMedio'].forEach(x=>document.getElementById(x).value='');if(document.getElementById('vSinSerie'))document.getElementById('vSinSerie').checked=false;vMarcaManual.classList.add('hidden');vModeloManual.classList.add('hidden');vSena.value=0;vCantidad.value=1;vProductoSelect.value='';if(document.getElementById('vStockOrigen'))document.getElementById('vStockOrigen').value='';if(document.getElementById('vNotas'))delete document.getElementById('vNotas').dataset.auto;llenarVariantesVenta();const ac=document.getElementById('vACuenta');if(ac)ac.checked=false;actualizarResumenPagoVenta();
   if(crearService&&fechaService){
    try{await dbInsert('recordatorios',{fecha:fechaService,cliente:v.cliente,texto:'[SERVICE] '+textoService+' · '+descripcionVenta(v)+(v.nro_serie?' · Serie '+v.nro_serie:'')})}catch(er){console.warn('Venta guardada, pero no se pudo crear la alerta de service:',er)}
   }
@@ -6710,7 +7114,7 @@ function ppFilaHTML(x,i){
 <td class="p-2 text-center" style="width:90px;min-width:90px"><input type="number" min="0" step="0.1" class="border rounded p-1 text-center" style="width:76px;max-width:76px" value="${x.margen===null||x.margen===undefined?'':Number(x.margen)}" placeholder="${ppMargenGeneral()}" title="Vacío = margen general" onchange="ppMargenProducto('${x.id}',this.value,this)"></td>
 <td class="p-2 text-right font-semibold money whitespace-nowrap">${money(ppPrecio(x))}</td>
 <td class="p-2">${ppCompHTML(x)}</td>
-<td class="p-2 text-center cat-acc"><button onclick="ppAgregarPedido('${x.id}')" class="text-emerald-600" title="Agregar al pedido">🛒＋</button><button onclick="ppHistorial('${x.id}')" class="text-slate-400" title="Historial de precios">📈</button><button onclick="ppEditar('${x.id}')" class="text-blue-600" title="Editar">✏️</button><button onclick="ppBorrar('${x.id}')" class="text-rose-600" title="Eliminar del catálogo">🗑️</button></td></tr>`;
+<td class="p-2 text-center cat-acc">${ppNyvBoton(x)}<button onclick="ppAgregarPedido('${x.id}')" class="text-emerald-600" title="Agregar al pedido">🛒＋</button><button onclick="ppHistorial('${x.id}')" class="text-slate-400" title="Historial de precios">📈</button><button onclick="ppEditar('${x.id}')" class="text-blue-600" title="Editar">✏️</button><button onclick="ppBorrar('${x.id}')" class="text-rose-600" title="Eliminar del catálogo">🗑️</button></td></tr>`;
 }
 /* ===================================================================
    EQUIVALENCIAS · COMPARATIVA · ANÁLISIS
@@ -7118,7 +7522,7 @@ async function ppHistorial(id){
 function ppEspecOK(x){return (!PP_ESPEC.tipo||x._tipo===PP_ESPEC.tipo)&&(!PP_ESPEC.rodado||(x._medida&&x._medida.rodado===PP_ESPEC.rodado))&&(!PP_ESPEC.valv||x._valv===PP_ESPEC.valv)}
 
 /* ---------- Fotos de productos y vista de tarjetas ---------- */
-const IMG={cache:new Map(),miss:new Set(),sinTabla:false};
+const IMG={cache:new Map(),big:new Map(),miss:new Set(),sinTabla:false,sinUrl:false};
 let PP_VISTA='tabla';try{const _v=localStorage.getItem('pp_vista');PP_VISTA=['tarjetas','comparativa'].includes(_v)?_v:'tabla'}catch(_){}
 function imgKey(x){return x.proveedor+'|'+x.clave}
 function ppThumb(x,grande){const k=imgKey(x),u=IMG.cache.get(k);return `<span class="pp-thumb${grande?' grande':''}" data-img-k="${esc(k)}" onclick="ppFoto('${x.id}')" title="${u?'Ver o cambiar la foto':'Agregar foto'}">${u?`<img src="${u}" alt="">`:'📷'}</span>`}
@@ -7131,9 +7535,10 @@ async function ppCargarFotos(items){
   for(let i=0;i<claves.length;i+=40){
    const lote=claves.slice(i,i+40);
    try{
-    const {data,error}=await supabaseClient.from('catalogo_imagenes').select('clave,img').eq('proveedor',prov).in('clave',lote);
+    let {data,error}=await supabaseClient.from('catalogo_imagenes').select(IMG.sinUrl?'clave,img':'clave,img,img_url').eq('proveedor',prov).in('clave',lote);
+    if(error&&!IMG.sinUrl&&/img_url/.test(String(error.message||''))){IMG.sinUrl=true;({data,error}=await supabaseClient.from('catalogo_imagenes').select('clave,img').eq('proveedor',prov).in('clave',lote))}
     if(error)throw error;
-    const hay=new Set();(data||[]).forEach(r=>{hay.add(r.clave);IMG.cache.set(prov+'|'+r.clave,r.img)});
+    const hay=new Set();(data||[]).forEach(r=>{hay.add(r.clave);IMG.cache.set(prov+'|'+r.clave,r.img);if(r.img_url)IMG.big.set(prov+'|'+r.clave,r.img_url);else IMG.big.delete(prov+'|'+r.clave)});
     lote.forEach(c=>{if(!hay.has(c))IMG.miss.add(prov+'|'+c)});
    }catch(e){if(/catalogo_imagenes|does not exist|schema cache|permission/i.test(String(e?.message||e)))IMG.sinTabla=true;console.warn('Fotos',e);return}
   }
@@ -7141,10 +7546,10 @@ async function ppCargarFotos(items){
  }
 }
 function ppFoto(id){
- const x=CAT.porId.get(String(id));if(!x)return;const u=IMG.cache.get(imgKey(x));
+ const x=CAT.porId.get(String(id));if(!x)return;const big=IMG.big.get(imgKey(x)),u=big||IMG.cache.get(imgKey(x));
  abrirModal('📷 Foto del producto',`<div class="space-y-3 text-center"><div class="font-semibold">${esc(x.producto)}</div>
-  <div id="ppFotoVista" class="flex items-center justify-center" style="min-height:160px">${u?`<img src="${u}" style="max-width:100%;max-height:320px;background:#fff;border-radius:8px" alt="">`:'<span class="small">Todavía no hay foto de este producto.</span>'}</div>
-  <div class="flex flex-wrap gap-2 justify-center"><label class="bg-blue-600 text-white px-3 py-2 rounded-lg cursor-pointer text-sm">📁 Elegir archivo<input type="file" accept="image/*" class="hidden" onchange="ppFotoArchivo('${x.id}',this.files[0])"></label>${u?`<button type="button" class="bg-rose-700 text-white px-3 py-2 rounded-lg text-sm" onclick="ppFotoQuitar('${x.id}')">🗑 Quitar foto</button>`:''}</div>
+  <div id="ppFotoVista" class="flex items-center justify-center" style="min-height:160px">${u?`<img src="${u}" style="max-width:100%;max-height:420px;background:#fff;border-radius:8px" alt="">${big?`<div class="small mt-1"><a href="${esc(big)}" target="_blank" rel="noopener" class="text-blue-600 underline">🔍 Abrir en tamaño completo</a></div>`:''}`:'<span class="small">Todavía no hay foto de este producto.</span>'}</div>
+  <div class="flex flex-wrap gap-2 justify-center"><label class="bg-blue-600 text-white px-3 py-2 rounded-lg cursor-pointer text-sm">📁 Elegir archivo<input type="file" accept="image/*" class="hidden" onchange="ppFotoArchivo('${x.id}',this.files[0])"></label>${ppEsNyV(x.proveedor)&&x.codigo?`<button type="button" class="bg-emerald-700 text-white px-3 py-2 rounded-lg text-sm" onclick="ppNyvFoto('${x.id}',this)" title="Baja la foto de mejor calidad de la tienda de NyV">🌐 ${big?'Actualizar':'Traer'} foto de NyV</button><button type="button" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm" onclick="ppNyvAbrir('${x.id}')">🔎 Ver stock en NyV</button>`:''}${u?`<button type="button" class="bg-rose-700 text-white px-3 py-2 rounded-lg text-sm" onclick="ppFotoQuitar('${x.id}')">🗑 Quitar foto</button>`:''}</div>
   <div class="small">También podés copiar una imagen (o una captura de pantalla) y pegarla acá con Ctrl+V.</div></div>`);
  window.PP_FOTO_ID=String(x.id);
 }
@@ -7153,20 +7558,92 @@ async function ppFotoArchivo(id,file){
  const x=CAT.porId.get(String(id));if(!x||!file)return;
  try{
   const img=await ppFotoReducir(file,240);
-  const {error}=await supabaseClient.from('catalogo_imagenes').upsert({proveedor:x.proveedor,clave:x.clave,img,fuente:'manual',updated_at:new Date().toISOString()},{onConflict:'proveedor,clave'});
+  const {error}=await supabaseClient.from('catalogo_imagenes').upsert({proveedor:x.proveedor,clave:x.clave,img,fuente:'manual',updated_at:new Date().toISOString(),...(IMG.sinUrl?{}:{img_url:null})},{onConflict:'proveedor,clave'});
   if(error)throw error;
-  IMG.sinTabla=false;IMG.cache.set(imgKey(x),img);IMG.miss.delete(imgKey(x));ppPintarFotos();ppFoto(id);ppToast('Foto guardada.');
+  IMG.sinTabla=false;IMG.big.delete(imgKey(x));IMG.cache.set(imgKey(x),img);IMG.miss.delete(imgKey(x));ppPintarFotos();ppFoto(id);ppToast('Foto guardada.');
  }catch(e){alert('No se pudo guardar la foto: '+(e.message||e)+(/catalogo_imagenes/.test(String(e.message))?'\n\nFalta correr migracion_fotos.sql en Supabase.':''))}
 }
 async function ppFotoQuitar(id){
  const x=CAT.porId.get(String(id));if(!x)return;if(!confirm('¿Quitar la foto de este producto?'))return;
- try{const {error}=await supabaseClient.from('catalogo_imagenes').delete().eq('proveedor',x.proveedor).eq('clave',x.clave);if(error)throw error;IMG.cache.delete(imgKey(x));IMG.miss.add(imgKey(x));ppPintarFotos();ppFoto(id)}catch(e){alert('No se pudo quitar: '+(e.message||e))}
+ try{const {error}=await supabaseClient.from('catalogo_imagenes').delete().eq('proveedor',x.proveedor).eq('clave',x.clave);if(error)throw error;IMG.cache.delete(imgKey(x));IMG.big.delete(imgKey(x));IMG.miss.add(imgKey(x));ppPintarFotos();ppFoto(id)}catch(e){alert('No se pudo quitar: '+(e.message||e))}
 }
 document.addEventListener('paste',e=>{
  if(!document.getElementById('ppFotoVista')||!window.PP_FOTO_ID)return;
  const it=[...(e.clipboardData?.items||[])].find(i=>i.type&&i.type.indexOf('image/')===0);if(!it)return;
  e.preventDefault();ppFotoArchivo(window.PP_FOTO_ID,it.getAsFile());
 });
+/* ---------- Núñez y Viscovia (nyv.com.ar): botón "Ver stock" y fotos de mejor calidad ---------- */
+function ppEsNyV(prov){const n=String(prov||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return /\bnyv\b|nunez|viscov/.test(n)}
+function ppNyvFallos(){try{return new Set(JSON.parse(localStorage.getItem('nyv_fallos_v1')||'[]'))}catch(_){return new Set()}}
+function ppNyvGuardarFallos(set){try{localStorage.setItem('nyv_fallos_v1',JSON.stringify([...set]))}catch(_){}}
+function ppNyvFallosN(nombre){const f=ppNyvFallos();return CAT.productos.filter(p=>p.proveedor===nombre&&p.clave&&f.has(p.clave)).length}
+function ppNyvUrl(x){return 'https://nyv.com.ar/shop?search='+encodeURIComponent(String(x.codigo||'').trim())}
+function ppNyvBoton(x){return ppEsNyV(x.proveedor)&&x.codigo?`<button type="button" onclick="ppNyvAbrir('${x.id}')" class="text-sky-500" title="Ver stock en NyV (abre su tienda con este código; ahí iniciás sesión y ves si hay disponible)">🔎</button>`:''}
+function ppNyvAbrir(id){const x=CAT.porId.get(String(id));if(!x||!x.codigo)return alert('Este producto no tiene código.');window.open(ppNyvUrl(x),'_blank','noopener')}
+async function ppNyvLlamar(proveedor,items){
+ const {data,error}=await supabaseClient.functions.invoke('nyv-fotos',{body:{accion:'traer',proveedor,items}});
+ if(error){
+  let m=error.message||String(error);
+  try{if(error.context){const j=await error.context.clone().json().catch(()=>null);if(j?.error)m=j.error}}catch(_){}
+  if(/Failed to send|not found|404|relay/i.test(m))m='La función "nyv-fotos" no está instalada en Supabase, tiene otro nombre o no arranca. Mirá en Edge Functions que exista con ese nombre exacto y que diga Active; si existe, abrí sus Logs.\n\n(Detalle técnico: '+m+(error.context&&error.context.status?' · HTTP '+error.context.status:'')+')';
+  throw new Error(m);
+ }
+ if(!data?.ok)throw new Error(data?.error||'La función no respondió bien.');
+ return data.resultados||[];
+}
+function ppNyvAplicar(prov,resultados){
+ let ok=0;resultados.forEach(r=>{if(!r.ok||!r.clave)return;ok++;const k=prov+'|'+r.clave;if(r.img){IMG.cache.set(k,r.img)}if(r.img_url)IMG.big.set(k,r.img_url);IMG.miss.delete(k)});
+ if(ok)ppPintarFotos();return ok;
+}
+function ppNyvMotivo(r){
+ return r.motivo==='no_encontrado'?'No lo encontré en la tienda de NyV con ese código. '+(r.detalle||''):r.motivo==='sin_foto'?'Está en NyV pero sin foto cargada.':r.motivo==='migracion'?'Falta correr migracion_fotos_hd.sql en Supabase.':(r.detalle||'No se pudo.');
+}
+async function ppNyvFoto(id,btn){
+ const x=CAT.porId.get(String(id));if(!x||!x.codigo)return;const t0=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='⏳ Buscando en NyV…'}
+ try{
+  const [r]=await ppNyvLlamar(x.proveedor,[{clave:x.clave,codigo:x.codigo,nombre:x.producto}]);
+  if(!r||!r.ok){alert(ppNyvMotivo(r||{}));if(btn){btn.disabled=false;btn.textContent=t0}return}
+  const fl=ppNyvFallos();if(fl.delete(x.clave))ppNyvGuardarFallos(fl);
+  ppNyvAplicar(x.proveedor,[r]);ppFoto(id);ppToast(r.aprox?'Foto guardada (encontrada por el nombre del producto: revisá que sea la correcta).':'Foto de NyV guardada.',r.aprox?'warn':'ok',r.aprox?6000:3200);
+ }catch(e){alert('No se pudo traer la foto: '+e.message);if(btn){btn.disabled=false;btn.textContent=t0}}
+}
+async function ppNyvMasivo(nombre,reintentar){
+ const prods=CAT.productos.filter(p=>p.proveedor===nombre&&p.codigo&&p.clave);
+ if(!prods.length)return alert('Los productos de '+nombre+' no tienen código, no se pueden buscar en NyV.');
+ let hechas=new Set();
+ try{
+  for(let d=0;;d+=1000){const {data,error}=await supabaseClient.from('catalogo_imagenes').select('clave').eq('proveedor',nombre).not('img_url','is',null).range(d,d+999);if(error)throw error;(data||[]).forEach(r=>hechas.add(r.clave));if(!data||data.length<1000)break}
+ }catch(e){return alert('No se pudo revisar las fotos actuales: '+e.message+(/img_url/.test(String(e.message))?'\n\nFalta correr migracion_fotos_hd.sql en Supabase.':''))}
+ const fallos=ppNyvFallos();
+ const pend=prods.filter(p=>!hechas.has(p.clave)&&(reintentar||!fallos.has(p.clave)));
+ const salteados=reintentar?0:prods.filter(p=>!hechas.has(p.clave)&&fallos.has(p.clave)).length;
+ if(!pend.length)return alert(salteados?`Ya se buscaron todos. Quedan ${salteados} que NyV no tiene (o no se pudieron identificar): no se vuelven a buscar solos. Podés reintentarlos desde la ficha del proveedor.`:'Los '+prods.length+' productos de '+nombre+' ya tienen su foto de NyV.');
+ const min=Math.max(1,Math.round(pend.length*0.8/60));
+ if(!confirm(`Se van a buscar en la tienda de NyV las fotos de ${pend.length} productos de ${nombre}`+(hechas.size?` (otros ${hechas.size} ya las tienen).`:'.')+(salteados?`\n${salteados} que no se encontraron antes se saltean.`:'')+`\n\nTarda unos ${min} min. Dejá esta pestaña abierta. Podés detenerlo cuando quieras y retomarlo después: sigue donde quedó.\n\nLas fotos actuales se reemplazan por las de NyV.`))return;
+ window.NYV_STOP=false;
+ abrirModal('🖼️ Fotos de NyV',`<div class="space-y-3"><div id="nyvTxt" class="text-sm">Empezando…</div><div style="height:10px;background:#242b3a;border-radius:6px;overflow:hidden"><div id="nyvBar" style="height:100%;width:0;background:#34d399;transition:width .3s"></div></div><button type="button" id="nyvStop" class="bg-slate-700 px-4 py-2 rounded w-full" onclick="window.NYV_STOP=true;this.textContent='Deteniendo…'">⏹ Detener</button><div id="nyvRes" class="small"></div></div>`);
+ const T=document.getElementById.bind(document);let ok=0,sinFoto=0,noEnc=0,otros=0,hechos=0,abortar='';const fallas=[],aprox=[],fl=ppNyvFallos();
+ const lotes=[];for(let i=0;i<pend.length;i+=8)lotes.push(pend.slice(i,i+8));let li=0;
+ const trabajador=async()=>{
+  while(li<lotes.length&&!window.NYV_STOP&&!abortar&&T('nyvBar')){
+   const lote=lotes[li++];
+   try{
+    const rs=await ppNyvLlamar(nombre,lote.map(p=>({clave:p.clave,codigo:p.codigo,nombre:p.producto})));
+    ppNyvAplicar(nombre,rs);
+    rs.forEach(r=>{if(r.ok){ok++;fl.delete(r.clave);if(r.aprox&&aprox.length<15){const pr=CAT.productos.find(q=>q.clave===r.clave&&q.proveedor===nombre);aprox.push(`${esc(r.codigo||'')} → ${esc(String(r.slug||'').replace(/-/g,' ').slice(0,50))}`)}}else{if(r.motivo==='no_encontrado'||r.motivo==='sin_foto')fl.add(r.clave);if(r.motivo==='sin_foto')sinFoto++;else if(r.motivo==='no_encontrado')noEnc++;else otros++;if(fallas.length<12)fallas.push(`${esc(r.codigo||'')}: ${esc(ppNyvMotivo(r))}`);if(r.motivo==='migracion')abortar='Falta correr migracion_fotos_hd.sql en Supabase.'}});
+    hechos+=lote.length;
+   }catch(e){abortar=e.message}
+   const tx=T('nyvTxt'),br=T('nyvBar');if(tx)tx.textContent=`${hechos} de ${pend.length} revisados · ${ok} fotos traídas`;if(br)br.style.width=Math.round(hechos/pend.length*100)+'%';
+   if(!abortar&&hechas.size===0&&hechos>=16&&ok===0&&noEnc>=hechos*0.9)abortar='NyV no devolvió productos para esos códigos. Puede que la búsqueda de la tienda pida iniciar sesión, que cambió su página o que los códigos no coincidan. Probá con un producto (botón "Traer foto de NyV") y mirá el mensaje.';
+  }
+ };
+ await Promise.all([trabajador(),trabajador()]);
+ ppNyvGuardarFallos(fl);IMG.miss.clear();ppRender();
+ const fin=T('nyvRes');if(!fin)return;
+ T('nyvStop')?.remove();
+ const t=T('nyvTxt');if(t)t.innerHTML=`<b>${abortar?'Se detuvo':window.NYV_STOP?'Detenido':'Listo'}.</b> ${ok} fotos de NyV guardadas de ${hechos} revisadas.`;
+ fin.innerHTML=(abortar?`<div class="text-rose-400 mb-2">${esc(abortar)}</div>`:'')+(sinFoto||noEnc||otros?`<div>No encontrados: ${noEnc} · sin foto en NyV: ${sinFoto} · con error: ${otros}</div>`:'')+(fallas.length?`<div class="mt-1">Ejemplos:<br>${fallas.join('<br>')}</div>`:'')+(aprox.length?`<div class="mt-2 text-amber-400">Encontradas por el nombre del producto (el código no figuraba), revisalas:<br>${aprox.join('<br>')}</div>`:'')+(hechos<pend.length&&!abortar?'<div class="mt-2">Quedaron pendientes: volvé a tocar el botón para seguir.</div>':'');
+}
 async function ppImportarFotos(file){
  if(!file)return;
  try{
@@ -7216,7 +7693,7 @@ function ppCardHTML(x,i){
   <div>${badges}</div>
   <div class="pp-precios"><span><span class="small">Tu costo</span><br><b class="money">${money(x.costo)}</b> ${varHTML}</span><span class="text-right"><span class="small">Sugerido</span><br><b class="money">${money(ppPrecio(x))}</b></span></div>
   <div>${ppCompHTML(x)}</div>
-  <div class="pp-acc cat-acc"><button onclick="ppAgregarPedido('${x.id}')" class="text-emerald-600" title="Agregar al pedido">🛒＋</button><button onclick="ppHistorial('${x.id}')" class="text-slate-400" title="Historial de precios">📈</button><button onclick="ppEditar('${x.id}')" class="text-blue-600" title="Editar">✏️</button><button onclick="ppBorrar('${x.id}')" class="text-rose-600" title="Eliminar del catálogo">🗑️</button></div></div>`;
+  <div class="pp-acc cat-acc">${ppNyvBoton(x)}<button onclick="ppAgregarPedido('${x.id}')" class="text-emerald-600" title="Agregar al pedido">🛒＋</button><button onclick="ppHistorial('${x.id}')" class="text-slate-400" title="Historial de precios">📈</button><button onclick="ppEditar('${x.id}')" class="text-blue-600" title="Editar">✏️</button><button onclick="ppBorrar('${x.id}')" class="text-rose-600" title="Eliminar del catálogo">🗑️</button></div></div>`;
 }
 
 function ppRender(){
@@ -7320,6 +7797,7 @@ function ppFichaProveedor(nombre){
  <div class="overflow-x-auto"><table class="w-full cat-comp-tabla"><thead><tr><th class="text-left">Lista</th><th class="text-right">Productos</th><th class="text-left">Fecha</th><th class="text-left">Archivo</th><th></th></tr></thead><tbody>${[...listas.entries()].map(([k,o])=>`<tr><td>${esc(k)}</td><td class="text-right">${o.act}${o.inact?` <span class="small">(+${o.inact} que ya no figuran)</span>`:''}</td><td>${ppFechaCorta(o.fecha)}${ppDiasDesde(o.fecha)>30?' ⚠️':''}</td><td class="small">${esc(o.archivo)}</td><td class="text-right whitespace-nowrap"><button class="text-blue-600" title="Editar IVA y descuento de esta lista" onclick="ppEditarLista(${ppJs(nombre)},${ppJs(k)})">✏️</button> <button class="text-rose-600" title="Eliminar esta lista" onclick="ppQuitarLista(${ppJs(nombre)},${ppJs(k)})">🗑</button></td></tr>`).join('')||'<tr><td colspan="5" class="small">Sin productos en el catálogo.</td></tr>'}</tbody></table></div>
  <div class="grid grid-cols-1 gap-2">
   <button class="bg-blue-600 px-4 py-2 rounded font-semibold" onclick="cerrarModal();document.getElementById('ppFiltroProveedor').value=${ppJs(nombre)};ppRender()">Ver sus productos</button>
+  ${ppEsNyV(nombre)?`<button class="bg-emerald-700 px-4 py-2 rounded font-semibold" onclick="ppNyvMasivo(${ppJs(nombre)})">🖼️ Traer fotos de mejor calidad desde NyV</button>${ppNyvFallosN(nombre)?`<button class="bg-slate-700 px-4 py-2 rounded" onclick="ppNyvMasivo(${ppJs(nombre)},true)">🔁 Reintentar los ${ppNyvFallosN(nombre)} que no se encontraron</button>`:''}<a class="bg-slate-700 px-4 py-2 rounded text-center" href="https://nyv.com.ar/shop" target="_blank" rel="noopener">🛒 Abrir la tienda de NyV</a>`:''}
   ${inact?`<button class="bg-slate-700 px-4 py-2 rounded" onclick="ppQuitarInactivos(${ppJs(nombre)})">🧹 Quitar los ${inact} que ya no figuran en sus listas</button>`:''}
   ${sinLista&&listas.size>1?`<button class="bg-slate-700 px-4 py-2 rounded" onclick="ppQuitarSinLista(${ppJs(nombre)})">🧹 Quitar los ${sinLista} de la carga anterior que no aparecieron en ninguna lista nueva</button>`:''}
   ${ps.length?`<button class="bg-rose-700 px-4 py-2 rounded" onclick="ppQuitarProveedorCatalogo(${ppJs(nombre)})">🗑 Quitar todos sus productos del catálogo</button>`:''}
@@ -7430,6 +7908,7 @@ function ppModal(x){
  <select id="ppMCategoria" class="border p-2 rounded w-full">${CATU.CATEGORIAS.map(c=>`<option ${c===(x.categoria||'Repuestos')?'selected':''}>${c}</option>`).join('')}</select>
  <div class="grid grid-cols-2 gap-2"><div><label class="small">Tu costo</label><input id="ppMCosto" type="number" min="0" step="0.01" class="border p-2 rounded w-full" value="${x.costo||''}"></div><div><label class="small">Público ref.</label><input id="ppMReferencia" type="number" min="0" step="0.01" class="border p-2 rounded w-full" value="${x.referencia||''}"></div><div><label class="small">Cantidad mínima</label><input id="ppMMin" type="number" min="0" step="1" class="border p-2 rounded w-full" value="${x.cant_minima||''}"></div><div><label class="small">Margen % (vacío = general)</label><input id="ppMMargen" type="number" min="0" step="0.1" class="border p-2 rounded w-full" value="${x.margen??''}"></div></div>
  <label class="text-sm"><input type="checkbox" id="ppMSinStock" ${x.sin_stock?'checked':''}> Sin stock en el proveedor</label>
+ ${x.id&&ppEsNyV(x.proveedor)&&x.codigo?`<button type="button" class="bg-slate-700 px-3 py-2 rounded-lg text-sm w-full" onclick="ppNyvAbrir('${x.id}')">🔎 Ver stock en NyV (abre su tienda)</button>`:''}
  ${x.id&&!x.manual?'<div class="small">Si cambiás el costo a mano, la próxima importación de la lista lo vuelve a poner como figure en la lista.</div>':''}
  <button onclick="ppGuardar(${x.id?`'${x.id}'`:'null'})" class="bg-blue-600 px-4 py-2 rounded w-full font-semibold">Guardar</button></div>`);
 }
@@ -7619,12 +8098,12 @@ async function agregarProveedorModal(){
 }
 function editarProveedor(i){
  const p=state.proveedores.find(x=>String(x.id)===String(i));if(!p)return;
- abrirModal('✏️ Editar proveedor',`<div class="space-y-3"><input id="editProvNombre" class="border p-2 rounded w-full" value="${esc(p.nombre)}"><input id="editProvContacto" class="border p-2 rounded w-full" value="${esc(p.contacto||'')}"><button onclick="guardarEdProveedor('${p.id}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full">Guardar cambios</button></div>`)
+ abrirModal('✏️ Editar proveedor',`<div class="space-y-3"><input id="editProvNombre" class="border p-2 rounded w-full" value="${esc(p.nombre)}"><input id="editProvContacto" class="border p-2 rounded w-full" value="${esc(p.contacto||'')}"><input id="editProvCuit" inputmode="numeric" class="border p-2 rounded w-full" placeholder="CUIT (sirve para cargar facturas por QR)" value="${esc(p.cuit||'')}"><button onclick="guardarEdProveedor('${p.id}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full">Guardar cambios</button></div>`)
 }
 async function guardarEdProveedor(i){
  const nombre=document.getElementById('editProvNombre')?.value.trim();const contacto=document.getElementById('editProvContacto')?.value.trim()||'';
  if(!nombre)return alert('El nombre es obligatorio.');
- try{await dbUpdate('proveedores',i,{nombre,contacto});cerrarModal();await cargarSupabase(true);alert('Proveedor actualizado y sincronizado.')}catch(e){alert('No se pudo actualizar el proveedor: '+e.message)}
+ try{await dbUpdate('proveedores',i,{nombre,contacto,cuit:factSoloDig(document.getElementById('editProvCuit')?.value)||null});cerrarModal();await cargarSupabase(true);alert('Proveedor actualizado y sincronizado.')}catch(e){alert('No se pudo actualizar el proveedor: '+e.message)}
 }
 async function borrarProveedor(i){return eliminarRegistro('proveedores',i,'proveedores')}
 
@@ -7633,7 +8112,7 @@ function editarCompra(i){
  const c=state.compras.find(x=>String(x.id)===String(i));if(!c)return;
  const f2=FIN2.ok&&!c.legacy,cp=f2?FIN2.compras[String(c.id)]:null,conPagos=!!(cp&&cp.pagado>0);
  const opts=state.proveedores.map(p=>`<option ${p.nombre===c.proveedor?'selected':''}>${esc(p.nombre)}</option>`).join('');
- abrirModal('✏️ Editar compra',`<div class="space-y-3"><select id="ecProveedor" class="border p-2 rounded w-full" ${conPagos?'disabled':''}>${opts}</select><input id="ecProducto" class="border p-2 rounded w-full" value="${esc(c.producto)}"><div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Cantidad</label><input id="ecCantidad" type="number" class="border p-2 rounded w-full" value="${c.cantidad}" ${c.stockId?'disabled':''}></div><div><label class="small text-slate-500">Costo unitario</label><input id="ecCosto" type="number" class="border p-2 rounded w-full" value="${c.costo}"></div></div>${f2?`<input type="hidden" id="ecMedio" value="${esc(c.medio)}">`:`<select id="ecMedio" class="border p-2 rounded w-full">${['Efectivo','Transferencia','Crédito proveedor','Otro'].map(x=>`<option ${x===c.medio?'selected':''}>${x}</option>`).join('')}</select>`}<button onclick="guardarEdCompra('${c.id}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full">Guardar cambios</button><p class="small text-slate-500">${c.stockId?'La cantidad no se edita porque esta compra sumó stock: si hubo un error, eliminala (el stock se descuenta) y cargala de nuevo. ':''}${f2?'El importe cambia lo que debés por esta compra. Los pagos se corrigen desde la ficha del proveedor.'+(conPagos?' El proveedor no se puede cambiar porque ya tiene pagos aplicados.':''):'El importe y el medio se actualizan también en el movimiento de Caja vinculado.'}</p></div>`)
+ abrirModal('✏️ Editar compra',`<div class="space-y-3"><select id="ecProveedor" class="border p-2 rounded w-full" ${conPagos?'disabled':''}>${opts}</select><input id="ecProducto" class="border p-2 rounded w-full" value="${esc(c.producto)}"><div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Cantidad</label><input id="ecCantidad" type="number" class="border p-2 rounded w-full" value="${c.cantidad}" ${c.stockId?'disabled':''}></div><div><label class="small text-slate-500">Costo unitario</label><input id="ecCosto" type="number" class="border p-2 rounded w-full" value="${c.costo}"></div></div>${window.__factMig&&f2?factCamposEdicionHTML(c):''}${f2?`<input type="hidden" id="ecMedio" value="${esc(c.medio)}">`:`<select id="ecMedio" class="border p-2 rounded w-full">${['Efectivo','Transferencia','Crédito proveedor','Otro'].map(x=>`<option ${x===c.medio?'selected':''}>${x}</option>`).join('')}</select>`}<button onclick="guardarEdCompra('${c.id}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full">Guardar cambios</button><p class="small text-slate-500">${c.stockId?'La cantidad no se edita porque esta compra sumó stock: si hubo un error, eliminala (el stock se descuenta) y cargala de nuevo. ':''}${f2?'El importe cambia lo que debés por esta compra. Los pagos se corrigen desde la ficha del proveedor.'+(conPagos?' El proveedor no se puede cambiar porque ya tiene pagos aplicados.':''):'El importe y el medio se actualizan también en el movimiento de Caja vinculado.'}</p></div>`)
 }
 async function guardarEdCompra(i){
  const c=state.compras.find(x=>String(x.id)===String(i));if(!c)return;
@@ -7641,6 +8120,7 @@ async function guardarEdCompra(i){
  if(cantidad<=0||costo<0)return alert('Cantidad/costo inválidos.');
  const payload={proveedor:document.getElementById('ecProveedor').value,producto:document.getElementById('ecProducto').value.trim()||'Insumos / Repuestos',cantidad,costo,total:redondear2(cantidad*costo),medio:document.getElementById('ecMedio').value};
  const f2=FIN2.ok&&!c.legacy,cp=f2?FIN2.compras[String(c.id)]:null;
+ if(window.__factMig&&f2){try{Object.assign(payload,factCamposEdicionLeer(c))}catch(e){return alert(e.message)}}
  if(FIN2.ok){const pv=finpProvPorNombre(payload.proveedor);if(pv)payload.proveedor_id=pv.id}
  if(cp&&payload.total<cp.pagado-0.004)return alert(`Ya pagaste ${money(cp.pagado)} de esta compra: el total no puede ser menor. Si el pago estuvo mal, anulalo desde la ficha del proveedor.`);
  try{
@@ -7684,7 +8164,9 @@ async function eliminarRegistro(tabla,id,afterDelete=''){
  if(!confirm('¿Eliminar este registro? Esta acción no se puede deshacer.'+extra))return;
  try{
   syncStatus('⏳ Eliminando...');
+  const arch=tabla==='compras'?((state.compras||[]).find(c=>String(c.id)===String(id))||{}).archivo:'';
   const res=await dbDelete(tabla,id);
+  if(arch)factBorrarArchivo(arch);
   await cargarSupabase(true,[tabla,'caja','facturas','inventario_bicicletas'].filter((x,i,a)=>a.indexOf(x)===i));
   if(afterDelete==='conceptos')renderListasConceptosModal();
   if(afterDelete==='proveedores'){renderListaProvModal();actualizarSelectProveedores();renderCompras();}
@@ -9763,6 +10245,15 @@ html:is(.pdf-light,.tema-dia) .nova-day-ctrl input[type=date]{color-scheme:light
 .nova-day-stats b{font-family:var(--mono);font-weight:600;font-size:1.02rem;color:var(--tx-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nova-day-stats .warn{background:var(--amber-bg);border-color:var(--amber-bd)}
 .nova-day-stats .warn b{color:var(--amber-tx)}
+.nova-day-stats>div.det{cursor:pointer;transition:border-color .15s,background .15s}
+.nova-day-stats>div.det:hover,.nova-day-stats>div.det.on{border-color:var(--tx-3);background:rgba(255,255,255,.06)}
+.nova-day-stats>div.det:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+.nova-bicis{margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.nova-bicis-t{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--tx-3);margin-bottom:6px}
+.nova-bicis ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
+.nova-bicis li{padding:4px 11px;border-radius:999px;border:1px solid var(--line);font-size:.88rem;color:var(--tx)}
+.nova-bicis li b{font-family:var(--mono);font-weight:600;color:var(--tx-strong);margin-right:6px}
+.nova-bicis-o{margin-top:8px;font-size:.78rem;color:var(--tx-4)}
 .nova-day-note{font-size:.8rem;color:var(--tx-3)}
 .nova-day-note b{color:var(--tx);font-family:var(--mono);font-weight:600}
 .nova-day-note span{color:var(--tx-4)}
@@ -9832,7 +10323,7 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
   function ok(){return typeof state!=='undefined'&&state}
 
   /* modo: 'dia' (dia=null → hoy, sigue el reloj) | 'todo' | 'pend' (solo ventas) */
-  var S={caja:{modo:'dia',dia:null,buscando:false},ventas:{modo:'dia',dia:null}};
+  var S={caja:{modo:'dia',dia:null,buscando:false},ventas:{modo:'dia',dia:null,det:false}};
   function diaDe(mod){return S[mod].dia||hoy()}
 
   /* Misma regla que renderVentas(): registros históricos sin campos de pago se consideran cobrados. */
@@ -9863,7 +10354,7 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
       '<button type="button" class="pill" data-a="hoy">Hoy</button>'+
       (v?'<button type="button" class="pill pend" data-a="pend">Pendientes <b data-r="pn">0</b></button>':'')+
       '<button type="button" class="pill" data-a="todo">Todo</button></div></div>'+
-      (v?'<div class="nova-day-stats" data-r="st"></div>':'<div class="nova-day-note" data-r="nt"></div>')+
+      (v?'<div class="nova-day-stats" data-r="st"></div><div class="nova-bicis" data-r="bi" style="display:none"></div>':'<div class="nova-day-note" data-r="nt"></div>')+
       '<details class="nova-days" data-r="dd"><summary>Días anteriores <span data-r="dn"></span></summary><div class="nova-days-list" data-r="dl"></div></details>';
   }
   function asegurar(mod){
@@ -9878,6 +10369,7 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
       ir(mod,b.getAttribute('data-a'));
     });
     $$(el,'f').addEventListener('change',function(){ if(this.value) ir(mod,'fecha',this.value) });
+    el.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&e.target.getAttribute&&e.target.getAttribute('data-a')==='det'){ e.preventDefault(); ir(mod,'det') } });
     $$(el,'dd').addEventListener('toggle',function(){ if(this.open) listaDias(mod,el) });
     return el;
   }
@@ -9890,6 +10382,7 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
     else if(acc==='prev'){ var b=(s.modo==='dia')?diaDe(mod):h; s.modo='dia'; s.dia=suma(b,-1) }
     else if(acc==='next'){ if(s.modo!=='dia') return; var n=suma(diaDe(mod),1); s.dia=n>=h?null:n }
     else if(acc==='fecha'){ if(!val) return; s.modo='dia'; s.dia=val>=h?null:val }
+    else if(acc==='det'){ s.det=!s.det }
     render(mod);
     if(cerrar){
       var el=$(mod==='ventas'?'novaVentasBar':'novaCajaBar'), dd=el&&$$(el,'dd'); if(dd) dd.open=false;
@@ -9934,6 +10427,32 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
     $$(el,'dl').innerHTML=html;
   }
 
+  /* Bicicletas vendidas en la lista: agrupa por marca + modelo (sin distinguir mayúsculas) y suma las unidades. */
+  function bicisDe(lista){
+    var g={},otras=0,total=0;
+    lista.forEach(function(v){
+      var esBici=!!(v.marca||v.modelo||v.nroSerie||String(v.tipoVenta||'').toLowerCase()==='bicicleta');
+      if(!esBici){ otras++; return }
+      var mm=[v.marca,v.modelo].map(function(x){return String(x||'').replace(/\s+/g,' ').trim()}).filter(Boolean).join(' ');
+      var nom=mm||'Bicicleta (sin marca)',k=nom.toLowerCase(),q=Math.max(1,Math.round(Number(v.cantidad)||1));
+      var x=g[k]||(g[k]={n:0,vars:{}}); x.n+=q; x.vars[nom]=(x.vars[nom]||0)+1; total+=q;
+    });
+    var items=Object.keys(g).map(function(k){
+      var x=g[k],best=Object.keys(x.vars).sort(function(a,b){return x.vars[b]-x.vars[a]})[0];
+      return {n:x.n,nombre:best};
+    }).sort(function(a,b){return b.n-a.n||a.nombre.localeCompare(b.nombre,'es')});
+    return {items:items,total:total,otras:otras};
+  }
+  function panelBicis(el,bi,s){
+    var box=$$(el,'bi'); if(!box) return;
+    if(!s.det){ box.style.display='none'; box.innerHTML=''; return }
+    var e=typeof esc==='function'?esc:function(x){return String(x)};
+    box.style.display='';
+    box.innerHTML=bi.items.length
+      ? '<div class="nova-bicis-t">Bicicletas vendidas · '+bi.total+'</div><ul>'+bi.items.map(function(i){return '<li><b>'+i.n+'</b>'+e(i.nombre)+'</li>'}).join('')+'</ul>'+(bi.otras?'<div class="nova-bicis-o">Además '+bi.otras+(bi.otras===1?' venta':' ventas')+' de otros productos.</div>':'')
+      : '<div class="nova-bicis-t">No hay bicicletas vendidas en este período.</div>'+(bi.otras?'<div class="nova-bicis-o">'+bi.otras+(bi.otras===1?' venta':' ventas')+' de otros productos.</div>':'');
+  }
+
   /* ── Actualizar la barra en cada render ── */
   function actualizar(mod){
     var el=asegurar(mod); if(!el||!ok()) return;
@@ -9961,7 +10480,9 @@ html body .nova-dayrow.on{border-color:rgba(56,189,248,.5);background:rgba(56,18
       lista.forEach(function(v){var r=saldoV(v); tv+=r.total; cv+=r.cobrado; sv+=r.saldo});
       var pn=0,pm=0; state.ventas.forEach(function(v){var r=saldoV(v); if(r.saldo>0){pn++; pm+=r.saldo}});
       $$(el,'pn').textContent=pn; el.querySelector('.pill.pend').classList.toggle('has',pn>0); el.querySelector('.pill.pend').title=pn?('Saldo total pendiente: '+m$(pm)):'No hay ventas con saldo';
-      $$(el,'st').innerHTML='<div><span>Ventas</span><b>'+lista.length+'</b></div><div><span>Vendido</span><b>'+m$(tv)+'</b></div><div><span>Cobrado</span><b>'+m$(cv)+'</b></div><div class="'+(sv>0?'warn':'')+'"><span>Saldo pendiente</span><b>'+m$(sv)+'</b></div>';
+      var bi=bicisDe(lista);
+      $$(el,'st').innerHTML='<div data-a="det" role="button" tabindex="0" aria-expanded="'+(s.det?'true':'false')+'" class="det'+(s.det?' on':'')+'" title="Ver qué bicicletas se vendieron"><span>Ventas '+(s.det?'▴':'▾')+'</span><b>'+lista.length+'</b></div><div><span>Vendido</span><b>'+m$(tv)+'</b></div><div><span>Cobrado</span><b>'+m$(cv)+'</b></div><div class="'+(sv>0?'warn':'')+'"><span>Saldo pendiente</span><b>'+m$(sv)+'</b></div>';
+      panelBicis(el,bi,s);
     }
     listaDias(mod,el);
   }
