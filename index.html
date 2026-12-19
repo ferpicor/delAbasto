@@ -1174,6 +1174,7 @@ html body .item-operativo .small{color:var(--acc-tx)}
    <div><label class="small text-slate-500 block mb-1">Seña recibida</label><input id="vSena" type="number" min="0" value="0" oninput="actualizarResumenPagoVenta()" class="border p-2 rounded-lg w-full" placeholder="0"></div>
    <div class="bg-amber-50 border border-amber-200 rounded-lg p-2"><div class="grid grid-cols-3 gap-1 text-center"><div><span class="small text-slate-500">Total</span><div id="vResumenTotal" class="font-bold text-sm">$0</div></div><div><span class="small text-slate-500">Ahora</span><div id="vResumenSena" class="font-bold text-emerald-700 text-sm">$0</div></div><div><span class="small text-slate-500">Saldo</span><div id="vResumenSaldo" class="font-bold text-amber-700 text-sm">$0</div></div></div></div>
   </div>
+  <div id="pmBox_v" class="mt-2"></div>
   <label class="flex items-center gap-2 text-sm mt-2"><input id="vACuenta" type="checkbox" onchange="actualizarResumenPagoVenta()"> <b>Venta a cuenta</b> (fiado): con seña $0 no entra nada a Caja y queda todo como saldo del cliente. Si la seña es mayor a $0 y menor al total, en Caja se registra sólo la seña.</label>
   </div>
   <div class="v-grupo mt-4">
@@ -1706,7 +1707,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&l
 function numAR(n){return Number(n||0).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function redondear2(n){return Math.round((Number(n)||0)*100)/100}
 const MEDIOS_PAGO=['Efectivo','Transferencia','Débito','Crédito','Mercado Pago','Otro'];
-function opcionesMedio(sel='Efectivo'){return MEDIOS_PAGO.map(x=>`<option ${x===sel?'selected':''}>${x}</option>`).join('')}
+function opcionesMedio(sel='Efectivo'){const L=(sel&&!MEDIOS_PAGO.includes(sel))?[...MEDIOS_PAGO,sel]:MEDIOS_PAGO;return L.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('')}
 /* Saldo único de venta/OT: misma regla en Ventas, CRM, historial y barra del día.
    Ventas históricas sin campos de pago se consideran cobradas. */
 function saldoVenta(v){
@@ -5241,6 +5242,7 @@ function prExportarCSV(){
 function venderStock(i){
  const x=state.stock.find(s=>String(s.id)===String(i));if(!x||x.cantidad<=0)return alert('Este producto no tiene stock disponible.');
  const producto=(x.marca+' '+x.modelo).trim();
+ PM.sv=[];
  abrirModal('💰 Vender desde Stock',`<div class="space-y-4">
   <div class="bg-slate-50 border rounded-lg p-3 text-sm"><b>${esc(producto)}</b><br>Serie: <span class="font-mono">${esc(x.nroSerie||'-')}</span> · Disponible: ${x.cantidad} · Precio: <b>${money(x.precio)}</b></div>
   <div><h4 class="font-semibold mb-2">Datos del comprador / futura factura ARCA</h4><div class="grid grid-cols-2 gap-2">
@@ -5253,9 +5255,10 @@ function venderStock(i){
   </div></div>
   <div class="grid grid-cols-3 gap-2"><div><label class="small text-slate-500">Cantidad</label><input id="svCantidad" type="number" min="1" max="${x.cantidad}" value="1" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Precio unitario</label><input id="svPrecio" type="number" min="0" value="${x.precio}" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Medio de pago</label><select id="svMedio" class="border p-2 rounded w-full"><option value="">— Elegir —</option>${opcionesMedio('')}</select></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Seña / pago ahora (vacío = total)</label><input id="svPago" type="number" min="0" class="border p-2 rounded w-full" placeholder="Total"></div><div class="small text-slate-500" style="align-self:end">Si cobrás menos que el total, el resto queda como saldo pendiente de la venta.</div></div>
+  <div id="pmBox_sv"></div>
   <textarea id="svNotas" class="border p-2 rounded w-full" rows="2" placeholder="Notas de la venta / facturación"></textarea>
   <button id="btnConfirmarVentaStock" onclick="confirmarVentaStock('${x.id}')" class="bg-emerald-600 text-white px-4 py-2 rounded w-full font-semibold">✅ Confirmar venta</button>
- </div>`);
+ </div>`);pmRender('sv');
 }
 
 async function confirmarVentaStock(i){
@@ -5270,6 +5273,7 @@ async function confirmarVentaStock(i){
  const pagoTxt=document.getElementById('svPago')?.value;
  const pago=(pagoTxt===''||pagoTxt==null)?total:Math.max(0,+pagoTxt||0);
  if(pago>total)return alert('El pago no puede superar el total.');
+ let pagos=null;try{pagos=pmPagos('sv',pago,medio)}catch(e){return alert(e.message)}
  const btn=document.getElementById('btnConfirmarVentaStock');if(btn)btn.disabled=true;
  try{
   let cliente=state.clientes.find(c=>(documento&&String(c.documento||'').replace(/\D/g,'')===documento.replace(/\D/g,''))||(telefono&&normalizarTelefono(c.telefono)===normalizarTelefono(telefono)));
@@ -5280,7 +5284,8 @@ async function confirmarVentaStock(i){
   }
   const venta={fecha:fechaHoraLocal(),tipoVenta:'Bicicleta',cliente:nombre,telefono,cliente_id:cliente.id,cliente_documento:documento||null,producto,total,costo,ganancia:total-costo,cantidad:cant,medio,notas:[textoVarianteFactura(x),notas].filter(Boolean).join(' · '),nro_serie:x.nroSerie||null,marca:x.marca||null,modelo:x.modelo||null,sena:pago<total?pago:0,pagado:pago<total?0:total,precio_cobrado:redondear2(total-pago)};
   // v7: venta + descuento de stock (controlado en el servidor, sin pisar otras ventas simultáneas) + Caja con origen y cliente, todo junto.
-  await rpc('crm_crear_venta_v1',{p_venta:venta,p_pago:pago,p_medio:medio,p_stock_id:String(x.id),p_detalle:producto+' - Cliente: '+nombre,p_concepto:conceptoCajaVenta(venta)});
+  if(pagos){venta.medio=pmMedioTxt(pagos);await pmLlamarMulti({p_venta:venta,p_pagos:pagos,p_stock_id:String(x.id),p_detalle:producto+' - Cliente: '+nombre,p_concepto:conceptoCajaVenta(venta)})}
+  else await rpc('crm_crear_venta_v1',{p_venta:venta,p_pago:pago,p_medio:medio,p_stock_id:String(x.id),p_detalle:producto+' - Cliente: '+nombre,p_concepto:conceptoCajaVenta(venta)});
   cerrarModal();await cargarSupabase(true,['ventas','caja','inventario_bicicletas','clientes']);alert('Venta registrada. El comprador fue guardado/actualizado en CRM y quedó en su historial.');
  }catch(e){console.error(e);alert('No se pudo registrar la venta desde Stock. No se descontó stock ni se registró Caja.\n\n'+e.message);if(btn)btn.disabled=false;await cargarSupabase(true,['ventas','caja','inventario_bicicletas'])}
 }
@@ -5520,6 +5525,7 @@ function actualizarResumenPagoVenta(){
  if(document.getElementById('vResumenTotal'))vResumenTotal.textContent=money(total);
  if(document.getElementById('vResumenSena'))vResumenSena.textContent=money(pago);
  if(document.getElementById('vResumenSaldo'))vResumenSaldo.textContent=money(saldo);
+ try{pmResumen('v')}catch(_){}
 }
 /* v8: la alerta de service viene activada y a 45 días de la fecha de compra (editable). */
 const SERVICE_DIAS_VENTA=45;
@@ -5561,6 +5567,57 @@ function stockCoincidenteVenta(v){
  return null;
 }
 
+/* ---------- Varios medios de pago en una misma venta ----------
+   El medio principal cobra lo que sobra; cada "otro medio" lleva su monto. Se guarda todo junto (crm_crear_venta_multi_v1). */
+const PM={v:[],sv:[]};
+const PM_MEDIO={v:'vMedio',sv:'svMedio'};
+function pmOpciones(pref){const s=document.getElementById(PM_MEDIO[pref]);return s?[...s.options].filter(o=>o.value!=='').map(o=>o.value):[]}
+function pmAhora(pref){
+ if(pref==='v'){
+  const cant=Math.max(1,+document.getElementById('vCantidad')?.value||1),total=(+document.getElementById('vPrecio')?.value||0)*cant,sena=Math.max(0,+document.getElementById('vSena')?.value||0),ac=!!document.getElementById('vACuenta')?.checked;
+  return redondear2(Math.min(total,ac?sena:(sena>0?sena:total)));
+ }
+ const cant=Math.max(1,+document.getElementById('svCantidad')?.value||1),total=redondear2((+document.getElementById('svPrecio')?.value||0)*cant),t=document.getElementById('svPago')?.value;
+ return (t===''||t==null)?total:Math.min(total,Math.max(0,+t||0));
+}
+function pmRender(pref){
+ const box=document.getElementById('pmBox_'+pref);if(!box)return;
+ const ops=pmOpciones(pref),rows=PM[pref];
+ box.innerHTML=rows.map((r,i)=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="small text-slate-500" style="min-width:6.5rem">También paga con</span><select class="border p-2 rounded-lg" style="min-width:12rem" onchange="pmCambiar('${pref}',${i},'medio',this.value)"><option value="">— Medio —</option>${ops.map(o=>`<option${o===r.medio?' selected':''}>${esc(o)}</option>`).join('')}</select><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="Monto" value="${esc(String(r.monto))}" oninput="pmCambiar('${pref}',${i},'monto',this.value)" class="border p-2 rounded-lg" style="width:9rem"><button type="button" onclick="pmQuitar('${pref}',${i})" title="Quitar este medio" class="text-rose-400" style="padding:0 8px">✕</button></div>`).join('')
+  +`<div id="pmResto_${pref}" class="small" style="margin-top:6px"></div>`
+  +(rows.length<4?`<button type="button" onclick="pmAgregar('${pref}')" class="small text-sky-400 underline" style="margin-top:6px;background:none;border:0;cursor:pointer;padding:0">➕ Pagar una parte con otro medio de pago</button>`:'');
+ pmResumen(pref);
+}
+function pmAgregar(pref){PM[pref].push({medio:'',monto:''});pmRender(pref)}
+function pmQuitar(pref,i){PM[pref].splice(i,1);pmRender(pref)}
+function pmCambiar(pref,i,campo,val){if(PM[pref][i]){PM[pref][i][campo]=val;pmResumen(pref)}}
+function pmReset(pref){PM[pref]=[];pmRender(pref)}
+function pmResumen(pref){
+ const el=document.getElementById('pmResto_'+pref);if(!el)return;
+ if(!PM[pref].length){el.textContent='';return}
+ const ahora=pmAhora(pref),extra=redondear2(PM[pref].reduce((a,r)=>a+(+r.monto||0),0)),resto=redondear2(ahora-extra);
+ const main=document.getElementById(PM_MEDIO[pref])?.value||'el medio principal';
+ el.style.color=(ahora<=0||resto<=0)?'#fb7185':'#34d399';
+ el.textContent=ahora<=0?'Para dividir el pago tiene que haber un pago ahora (no puede ser venta a cuenta sin seña).':resto<=0?`Los otros medios (${money(extra)}) tienen que ser menos que el pago de ahora (${money(ahora)}).`:`Con ${main}: ${money(resto)} · Otros medios: ${money(extra)} · Pago ahora: ${money(ahora)}`;
+}
+/* Devuelve [{medio,monto}] con el principal primero, o null si no se dividió el pago. Lanza Error si algo falta. */
+function pmPagos(pref,ahora,medioMain){
+ const rows=PM[pref];if(!rows.length)return null;
+ if(!(ahora>0))throw new Error('Para pagar con varios medios tiene que haber un pago ahora. Una venta a cuenta sin seña no lleva pagos.');
+ let suma=0;
+ rows.forEach((r,i)=>{if(!r.medio)throw new Error(`Elegí el medio del pago adicional ${i+1}.`);const m=redondear2(+r.monto||0);if(m<=0)throw new Error(`Ingresá el monto que se paga con ${r.medio}.`);suma+=m});
+ suma=redondear2(suma);const resto=redondear2(ahora-suma);
+ if(resto<=0.004)throw new Error(`Los otros medios suman ${money(suma)} y el pago de ahora es ${money(ahora)}: el medio principal (${medioMain}) tiene que cobrar el resto. Bajá algún monto.`);
+ return [{medio:medioMain,monto:resto},...rows.map(r=>({medio:r.medio,monto:redondear2(+r.monto)}))];
+}
+function pmMedioTxt(pagos){return [...new Set(pagos.map(p=>p.medio))].join(' + ')}
+function pmLlamarMulti(args){
+ return rpc('crm_crear_venta_multi_v1',args).catch(e=>{if(/Could not find|does not exist|schema cache/i.test(String(e.message||e)))throw new Error('Falta correr migracion_pagos_multiples.sql en Supabase para cargar ventas con varios medios de pago.');throw e});
+}
+document.addEventListener('input',e=>{if(['svCantidad','svPrecio','svPago'].includes(e.target?.id))pmResumen('sv')});
+document.addEventListener('change',e=>{if(e.target?.id==='vMedio')pmResumen('v');if(e.target?.id==='svMedio')pmResumen('sv')});
+setTimeout(()=>pmRender('v'),0);
+
 /* Nº de serie: si se escribe uno, se destilda "no tiene"; si se tilda "no tiene", se limpia el campo. */
 function vSinSerieSync(desdeCheck){
  const cb=document.getElementById('vSinSerie'),inp=document.getElementById('vNroSerie');if(!cb||!inp)return;
@@ -5583,7 +5640,9 @@ async function guardarVenta(){
  const documento=vDocumento.value.trim();
  const email=vEmail.value.trim();
  const tipoVenta=tipoVentaActual();
+ let pagos=null;try{pagos=pmPagos('v',pagoInicial,elMedio.value)}catch(e){return alert(e.message)}
  const v={fecha:fechaHoraLocal(document.getElementById('vFecha')?.value||null),tipoVenta,cliente:vCliente.value.trim()||'Consumidor final',telefono:vTelefono.value.trim(),cliente_documento:documento||null,marca:valorMarcaVenta()||null,modelo:valorModeloVenta()||null,producto:vProducto.value.trim()||'Venta general',total,costo,ganancia:total-costo,cantidad,medio:vMedio.value,notas:vNotas.value.trim(),nro_serie:vNroSerie.value.trim()||null,sena:pagoInicial<total?pagoInicial:0,pagado:pagoInicial<total?0:total,precio_cobrado:saldo};
+ if(pagos)v.medio=pmMedioTxt(pagos);
  if(saldo>0&&(v.cliente==='Consumidor final'||(!v.telefono&&!documento)))return alert('Para dejar saldo pendiente cargá el nombre del cliente y su WhatsApp o documento: la deuda tiene que quedar a nombre de alguien.');
  const btnV=document.getElementById('btnRegistrarVenta');if(btnV)btnV.disabled=true;
  try{
@@ -5600,14 +5659,16 @@ async function guardarVenta(){
   const stockItem=tipoVenta==='Bicicleta'?stockCoincidenteVenta(v):null;
   if(tipoVenta==='Bicicleta'&&stockItem&&Number(stockItem.cantidad)<cantidad)throw new Error('Stock insuficiente para '+[stockItem.marca,stockItem.modelo].filter(Boolean).join(' ')+'.');
   // v7: venta + descuento de stock (controlado en el servidor) + Caja, en una sola operación atómica.
-  await rpc('crm_crear_venta_v1',{p_venta:v,p_pago:pagoInicial,p_medio:v.medio,p_stock_id:stockItem?String(stockItem.id):null,p_detalle:detalleVentaCaja({marca:v.marca,modelo:v.modelo,producto:v.producto,nroSerie:v.nro_serie,tipoVenta:v.tipoVenta})+' - '+v.cliente,p_concepto:conceptoCajaVenta(v)});
+  const detalleCaja=detalleVentaCaja({marca:v.marca,modelo:v.modelo,producto:v.producto,nroSerie:v.nro_serie,tipoVenta:v.tipoVenta})+' - '+v.cliente;
+  if(pagos)await pmLlamarMulti({p_venta:v,p_pagos:pagos,p_stock_id:stockItem?String(stockItem.id):null,p_detalle:detalleCaja,p_concepto:conceptoCajaVenta(v)});
+  else await rpc('crm_crear_venta_v1',{p_venta:v,p_pago:pagoInicial,p_medio:v.medio,p_stock_id:stockItem?String(stockItem.id):null,p_detalle:detalleCaja,p_concepto:conceptoCajaVenta(v)});
   const crearService=tipoVenta==='Bicicleta'&&document.getElementById('vCrearService')?.checked;
   const fechaService=document.getElementById('vFechaService')?.value||'';
   const textoService=document.getElementById('vTextoService')?.value.trim()||appCfg.tituloService||'Recordar al cliente el service de su bicicleta';
   const crearArmado=tipoVenta==='Bicicleta'&&document.getElementById('vCrearArmado')?.checked;
   const armadoModeloId=document.getElementById('vArmadoModelo')?.value||'';
   const armadoModelo=crearArmado&&armadoModeloId?modeloArmadoPorId(armadoModeloId):null;
-  vDocMsgLimpiar();['vCliente','vTelefono','vEmail','vDocumento','vMarca','vModelo','vProducto','vCosto','vPrecio','vNotas','vNroSerie','vMargen','vMarcaManual','vModeloManual','vFecha','vMedio'].forEach(x=>document.getElementById(x).value='');if(document.getElementById('vSinSerie'))document.getElementById('vSinSerie').checked=false;vMarcaManual.classList.add('hidden');vModeloManual.classList.add('hidden');vSena.value=0;vCantidad.value=1;vProductoSelect.value='';if(document.getElementById('vStockOrigen'))document.getElementById('vStockOrigen').value='';if(document.getElementById('vNotas'))delete document.getElementById('vNotas').dataset.auto;llenarVariantesVenta();const ac=document.getElementById('vACuenta');if(ac)ac.checked=false;actualizarResumenPagoVenta();
+  vDocMsgLimpiar();['vCliente','vTelefono','vEmail','vDocumento','vMarca','vModelo','vProducto','vCosto','vPrecio','vNotas','vNroSerie','vMargen','vMarcaManual','vModeloManual','vFecha','vMedio'].forEach(x=>document.getElementById(x).value='');if(document.getElementById('vSinSerie'))document.getElementById('vSinSerie').checked=false;pmReset('v');vMarcaManual.classList.add('hidden');vModeloManual.classList.add('hidden');vSena.value=0;vCantidad.value=1;vProductoSelect.value='';if(document.getElementById('vStockOrigen'))document.getElementById('vStockOrigen').value='';if(document.getElementById('vNotas'))delete document.getElementById('vNotas').dataset.auto;llenarVariantesVenta();const ac=document.getElementById('vACuenta');if(ac)ac.checked=false;actualizarResumenPagoVenta();
   if(crearService&&fechaService){
    try{await dbInsert('recordatorios',{fecha:fechaService,cliente:v.cliente,texto:'[SERVICE] '+textoService+' · '+descripcionVenta(v)+(v.nro_serie?' · Serie '+v.nro_serie:'')})}catch(er){console.warn('Venta guardada, pero no se pudo crear la alerta de service:',er)}
   }
