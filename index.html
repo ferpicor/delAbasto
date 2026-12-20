@@ -4196,7 +4196,7 @@ function finpBanners(){
  if(FIN2.ok&&finpDueno()){
   if(FIN2.pend.length){
    const tot=FIN2.pend.reduce((a,x)=>a+x.monto,0);
-   h+=`<div class="card p-4 border border-amber-300 bg-amber-50 text-amber-900"><div class="font-semibold">⚠️ ${FIN2.pend.length} cobro(s) pagado(s) directo a un proveedor sin aplicar · ${money(tot)}</div><div class="small mb-2">El cliente pagó con transferencia a un proveedor. Falta decir a cuál, para que le baje la deuda.</div>${FIN2.pend.slice(0,6).map(x=>`<div class="flex flex-wrap justify-between gap-2 items-center border-t border-amber-200 py-1 text-sm"><span>${finpFechaCorta(x.fecha)} · ${esc(x.concepto||x.descripcion||'Cobro')} · <b class="money">${money(x.monto)}</b></span><button type="button" onclick="finpAbrirAplicar(${x.id})" class="bg-amber-600 text-white px-3 py-1 rounded-lg text-sm">Aplicar a proveedor</button></div>`).join('')}${FIN2.pend.length>6?`<div class="small mt-1">y ${FIN2.pend.length-6} más…</div>`:''}</div>`;
+   h+=`<div class="card p-4 border border-amber-300 bg-amber-50 text-amber-900"><div class="font-semibold">⚠️ ${FIN2.pend.length} cobro(s) pagado(s) directo a un proveedor sin aplicar · ${money(tot)}</div><div class="small mb-2">El cliente pagó con transferencia a un proveedor. Falta decir a cuál, para que le baje la deuda.</div>${FIN2.pend.slice(0,6).map(x=>`<div class="flex flex-wrap justify-between gap-2 items-center border-t border-amber-200 py-1 text-sm"><span>${finpFechaCorta(x.fecha)} · ${esc(x.concepto||x.descripcion||'Cobro')} · <b class="money">${money(x.monto)}</b>${finpPendienteVentaHTML(x)}</span><button type="button" onclick="finpAbrirAplicar(${x.id})" class="bg-amber-600 text-white px-3 py-1 rounded-lg text-sm">Aplicar a proveedor</button></div>`).join('')}${FIN2.pend.length>6?`<div class="small mt-1">y ${FIN2.pend.length-6} más…</div>`:''}</div>`;
   }
   const sc=Object.values(FIN2.prov).filter(p=>p.sinConf>0).sort((a,b)=>String(a.sinConfDesde).localeCompare(String(b.sinConfDesde)));
   if(sc.length){
@@ -4418,6 +4418,15 @@ function finpPagoTextoHTML(g,txt){
  const v=finpVentaDePago(g);
  if(!v||(typeof TAB_PERMISO!=='undefined'&&TAB_PERMISO.ventas&&!puede(TAB_PERMISO.ventas)))return txt;
  return `<button type="button" onclick="finpIrAVenta('${esc(String(v.id))}')" class="text-left underline" style="color:#38bdf8;text-underline-offset:3px" title="Ver la venta: ${esc(v.cliente||'')} · ${esc(descripcionVenta(v))} · ${money(v.total)}">${txt} 🛒</button>`;
+}
+/* Cobro pendiente de aplicar → venta de origen (link + quién/qué). Si no se ubica la venta, muestra al menos el detalle del movimiento. */
+function finpPendienteVentaHTML(x){
+ const m=(state.movimientos||[]).find(y=>String(y.id)===String(x.id))||x;
+ const v=ventaDeMovimientoCaja(m);
+ if(!v){const d=(x.descripcion||'').trim();return d&&d!==(x.concepto||'')?`<span class="small" style="display:block;opacity:.75">${esc(d)}</span>`:''}
+ const permiso=!(typeof TAB_PERMISO!=='undefined'&&TAB_PERMISO.ventas&&!puede(TAB_PERMISO.ventas));
+ const t=`${esc(v.cliente||'Cliente')} · ${esc(descripcionVenta(v))}`;
+ return permiso?`<button type="button" onclick="finpIrAVenta('${esc(String(v.id))}')" class="small underline" style="display:block;color:#38bdf8;text-underline-offset:3px;text-align:left" title="Ir a esta venta">🛒 ${t} · ver venta</button>`:`<span class="small" style="display:block;opacity:.75">${t}</span>`;
 }
 function finpIrAVenta(id){
  const v=(state.ventas||[]).find(x=>String(x.id)===String(id));
