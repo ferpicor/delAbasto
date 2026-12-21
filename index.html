@@ -4808,7 +4808,11 @@ const FACT_LIBS={
  zxing:'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js',
  jsqr:'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
  pdf:'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js',
- pdfWorker:'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.worker.min.js'
+ pdfWorker:'https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.worker.min.js',
+ ocr:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+ ocrWorker:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+ ocrCore:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+ ocrLang:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int'
 };
 const FACT_TIPOS={'1':'A','6':'B','11':'C','51':'M','201':'A','206':'B','211':'C','2':'ND','7':'ND','12':'ND','52':'ND','202':'ND','207':'ND','212':'ND'};
 const FACT_NC={'3':1,'8':1,'13':1,'53':1,'203':1,'208':1,'213':1};
@@ -4884,8 +4888,83 @@ async function factLeerPDF(file){
 }
 async function factLeerFoto(file){
  const {im,u}=await factImagen(file);
- try{const c=factCanvasDe(im,3000);const qr=await factLeerQR(c);return {texto:'',qr,thumb:u,paginas:1,urlPropia:true}}
+ try{const c=factCanvasDe(im,3000);const qr=await factLeerQR(c);return {texto:'',qr,thumb:u,paginas:1,urlPropia:true,canvas:qr?null:c}}
  catch(e){URL.revokeObjectURL(u);throw e}
+}
+
+
+/* ---------- Remitos "Documento no válido como factura" (foto sin QR): lectura de texto (OCR) ----------
+   El formato es siempre el mismo (ej. La Argentina): fecha arriba a la derecha, N° "0009-00197555" / "9-197555",
+   "PAGO 30 DIAS F.F. NETO" y el total abajo. El papel NO dice quién es el proveedor: se asigna por formato y se recuerda. */
+function factOcrRecorte(canvas,fx,fy,fw,fh,esc,maxW){
+ const x=Math.floor(canvas.width*fx),y=Math.floor(canvas.height*fy),w=Math.max(8,Math.floor(canvas.width*fw)),h=Math.max(8,Math.floor(canvas.height*fh));
+ let k=esc||1;if(maxW&&w*k>maxW)k=maxW/w;
+ const t=document.createElement('canvas');t.width=Math.round(w*k);t.height=Math.round(h*k);const c=t.getContext('2d');c.imageSmoothingEnabled=true;c.drawImage(canvas,x,y,w,h,0,0,t.width,t.height);
+ const id=c.getImageData(0,0,t.width,t.height),d=id.data,hist=new Uint32Array(256);
+ for(let i=0;i<d.length;i+=4){const g=Math.round(d[i]*.299+d[i+1]*.587+d[i+2]*.114);d[i]=d[i+1]=d[i+2]=g;hist[g]++}
+ const n=t.width*t.height;let a=0,lo=0,hi=255;for(let g=0;g<256;g++){a+=hist[g];if(a>=n*.02){lo=g;break}}a=0;for(let g=255;g>=0;g--){a+=hist[g];if(a>=n*.02){hi=g;break}}
+ if(hi-lo>20){const f=255/(hi-lo);for(let i=0;i<d.length;i+=4){const g=Math.max(0,Math.min(255,Math.round((d[i]-lo)*f)));d[i]=d[i+1]=d[i+2]=g}}
+ c.putImageData(id,0,0);return t;
+}
+async function factOcrWorker(it){
+ await factLib('ocr');
+ if(!FACT.ocrW){
+  FACT.ocrW=window.Tesseract.createWorker('eng',1,{workerPath:FACT_LIBS.ocrWorker,corePath:FACT_LIBS.ocrCore,langPath:FACT_LIBS.ocrLang,
+   logger:m=>{if(it&&it.estado==='leyendo'&&m&&m.status){const pr=m.progress!=null?Math.round(m.progress*100)+'%':'';it.prog=(/load|init/i.test(m.status)?'Preparando el lector de texto (solo la primera vez)…':'Leyendo el texto de la foto… '+pr);const el=document.getElementById('factProg'+it.id);if(el)el.textContent='⏳ '+it.prog}}});
+  FACT.ocrW=await FACT.ocrW;
+ }
+ return FACT.ocrW;
+}
+async function factOcrCerrar(){const w=FACT.ocrW;FACT.ocrW=null;try{if(w)await w.terminate()}catch(_){}}
+async function factOcrTextos(canvas,it){
+ const w=await factOcrWorker(it),P=window.Tesseract.PSM;
+ const leer=async(cv,psm)=>{await w.setParameters({tessedit_pageseg_mode:psm});return String((await w.recognize(cv)).data.text||'')};
+ const completo=await leer(factOcrRecorte(canvas,0,0,1,1,1,2200),P.SINGLE_BLOCK);
+ if(!factEsRemito(completo))return {completo,arriba:'',abajo:''};
+ const arriba=await leer(factOcrRecorte(canvas,.45,0,.55,.22,2,2400),P.SPARSE_TEXT);
+ const abajo=await leer(factOcrRecorte(canvas,0,.82,1,.18,1.5,2400),P.SINGLE_BLOCK);
+ return {completo,arriba,abajo};
+}
+function factEsRemito(t){t=String(t||'');return /documento\s+no\s+v\S*\s*ido\s+como\s+factura/i.test(t)||(/pago\s+\d+\s+d[ií]as/i.test(t)&&/descripci/i.test(t)&&/cantidad/i.test(t))}
+function factRemitoFecha(t){
+ const hoy=fechaLocalHoy();
+ for(const m of String(t||'').matchAll(/(?<!\d)(\d{2})[-\/.](\d{2})[-\/.](20\d{2})(?!\d)/g)){
+  const d=+m[1],mo=+m[2];if(mo<1||mo>12||d<1||d>31)continue;
+  const iso=`${m[3]}-${m[2]}-${m[1]}`;if(isNaN(new Date(iso))||iso>hoy)continue;if(iso<factSumarDias(hoy,-800))continue;return iso;
+ }
+ return '';
+}
+function factRemitoNumero(t){
+ t=String(t||'');let m=t.match(/(?<!\d)(\d{4})-(\d{8})(?!\d)/);
+ if(m)return `${m[1]}-${m[2]}`;
+ m=t.match(/(?<![\d-])(\d{1,4})-(\d{6})(?![\d-])/);
+ return m?`${String(m[1]).padStart(4,'0')}-${String(m[2]).padStart(8,'0')}`:'';
+}
+/* El total aparece 3-4 veces abajo ("358896.50  0.00  358896.50  358896.50"): vale el que más se repite, tolerando puntos mal leídos. */
+function factRemitoTotal(t){
+ const L=String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);let i=-1;L.forEach((l,k)=>{if(/^\W*total\W*$/i.test(l))i=k});
+ const tail=(i>=0?L.slice(i):L.slice(-4)).join(' ').replace(/(?<![\d])0[.,]00(?!\d)/g,' ');
+ const cnt={};
+ for(const m of tail.matchAll(/\d{3,7}\s?[.,]?\s?\d{2}(?!\d)/g)){const r=m[0].replace(/\D/g,'');const v=Number(r.slice(0,-2)+'.'+r.slice(-2));if(v>=1)cnt[v]=(cnt[v]||0)+1}
+ const k=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||Number(b)-Number(a));
+ return k.length?{total:Number(k[0]),veces:cnt[k[0]]}:null;
+}
+function factParseRemito(x){
+ const todo=[x.arriba,x.completo,x.abajo].join('\n');
+ if(!factEsRemito(todo))return null;
+ const o={};
+ o.fecha=factRemitoFecha(x.arriba)||factRemitoFecha(x.completo);
+ o.comprobante=factRemitoNumero(x.arriba)||factRemitoNumero(x.completo);
+ const t=factRemitoTotal(x.abajo+'\n'+x.completo)||factRemitoTotal(x.completo)||factRemitoTotal(x.abajo);
+ if(t){o.total=t.total;o.veces=t.veces}
+ const pl=todo.match(/(\d{1,3})\s*d[ií]as?\s*(?:fecha\s*(?:de\s*)?fa|f\.?\s*f\b)/i);if(pl)o.plazo=Number(pl[1]);
+ return o;
+}
+function factProvDeRemito(){
+ let id='';try{id=localStorage.getItem('fact_remito_prov')||''}catch(_){}
+ let p=id?(state.proveedores||[]).find(x=>String(x.id)===String(id)):null;
+ if(!p)p=(state.proveedores||[]).find(x=>/argentina/i.test(String(x.nombre||'')))||null;
+ return p;
 }
 
 /* ---------- datos que no vienen en el QR: vencimiento, neto e IVA ---------- */
@@ -4926,7 +5005,7 @@ async function factAgregar(files){
  }
  factRenderLista();
  if(FACT.procesando)return;FACT.procesando=true;
- try{for(const it of FACT.cola.filter(x=>x.estado==='leyendo'))await factProcesar(it)}finally{FACT.procesando=false}
+ try{for(const it of FACT.cola.filter(x=>x.estado==='leyendo'))await factProcesar(it)}finally{FACT.procesando=false;factOcrCerrar()}
 }
 async function factProcesar(it){
  try{
@@ -4941,7 +5020,23 @@ async function factProcesar(it){
    f.cae=String(q.codAut||'');f.cuitEmisor=String(q.cuit||'');f.cuitReceptor=String(q.nroDocRec||'');
    f.comprobante=factComprobanteTxt(f.tipo==='otro'?'':f.tipo,q.ptoVta,q.nroCmp);
    if(q.moneda&&q.moneda!=='PES')it.avisos.push({t:'err',m:'La factura está en moneda extranjera ('+q.moneda+'). Todavía no se puede cargar así: registrala a mano en pesos.'});
-  }else if(txt.trim().length>40){
+  }else if(!it.esPdf&&r.canvas){
+   try{
+    it.prog='Leyendo el texto de la foto…';factRenderCard(it.id);
+    const x=await factOcrTextos(r.canvas,it),d=factParseRemito(x);
+    if(d){
+     it.origen='remito';f.tipo='X';
+     if(d.fecha)f.fecha=d.fecha;else it.avisos.push({t:'warn',m:'No pude leer la fecha del comprobante: puse la de hoy. Corregila mirando el papel.'});
+     if(d.comprobante)f.comprobante=d.comprobante;else it.avisos.push({t:'warn',m:'No pude leer el número del comprobante. Completalo mirando el papel.'});
+     if(d.total){f.total=String(d.total);if(d.veces<2)it.avisos.push({t:'warn',m:'El total se leyó una sola vez y puede estar mal. Compará con el papel.'})}else it.avisos.push({t:'warn',m:'No pude leer el total. Completalo mirando el papel.'});
+     if(d.plazo){f.vence=factSumarDias(f.fecha,d.plazo);it.venceDe=`${d.plazo} días desde la fecha del comprobante (dice "pago ${d.plazo} días F.F.")`}
+     const pv=factProvDeRemito();if(pv){f.provId=String(pv.id);it.provPor='formato'}
+     it.avisos.push({t:'info',m:'Leído de la foto: confirmá fecha, número y total contra el papel. Las anotaciones a mano (ej. "solo 1", "descontar") no se leen: si cambian lo que debés, corregí el total antes de registrar.'});
+    }
+   }catch(e){console.error(e);it.avisos.push({t:'info',m:'No pude leer el texto de la foto ('+String(e&&e.message||e).slice(0,120)+'). Completá los datos mirando la imagen.'})}
+   it.prog='';
+  }
+  if(it.origen==='manual'&&txt.trim().length>40){
    const d=factDatosDeTexto(txt);
    if(d.total||d.nro){it.origen='texto';
     if(d.fecha)f.fecha=d.fecha;if(d.total)f.total=String(d.total);if(d.cae)f.cae=d.cae;
@@ -4950,7 +5045,7 @@ async function factProcesar(it){
     it.avisos.push({t:'warn',m:'No encontré el QR de ARCA en este PDF: leí los datos del texto. Revisá bien número, fecha y total.'})}
   }
   if(it.origen==='manual')it.avisos.push({t:'info',m:it.esPdf?'No pude leer este PDF automáticamente. Completá los datos mirando el documento.':'No pude leer el QR de esta foto (si está borroso o chico no se lee). Completá los datos mirando la imagen; si la sacás de nuevo más cerca y plana, puede leerse.'});
-  if(it.origen!=='manual'){
+  if(it.origen!=='manual'&&it.origen!=='remito'){
    const tx=factParseTexto(txt,Number(f.total));
    if(tx.vence)f.vence=tx.vence;else if(tx.plazo)f.vence=factSumarDias(f.fecha,tx.plazo);
    if(tx.neto){f.neto=String(tx.neto);f.iva=String(tx.iva)}
@@ -4965,7 +5060,7 @@ async function factProcesar(it){
 }
 function factResolverProveedor(it){
  const f=it.f;const p=factProvPorCuit(f.cuitEmisor);
- if(p){f.provId=String(p.id);it.provPor='cuit'}else{f.provId=''}
+ if(p){f.provId=String(p.id);it.provPor='cuit'}else if(it.provPor==='formato'&&f.provId){/* asignado por el formato del remito */}else{f.provId=''}
 }
 async function factBuscarNombreARCA(it){
  const f=it.f;if(!factCuitValido(f.cuitEmisor)||typeof arcaPadronPersona!=='function')return;
@@ -4999,7 +5094,7 @@ function factAbrir(){
  if(!puede('compras'))return alert('Tu usuario no puede cargar compras.');
  if(!FIN2.ok)return alert('Para cargar facturas falta correr migracion_finanzas_f2.sql en Supabase.');
  abrirModal('📥 Cargar facturas',`<div class="space-y-3">
-  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT. Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
+  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT; los remitos "no válidos como factura" se leen por el texto de la foto (tarda unos segundos). Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
   <label class="block border-2 border-dashed rounded-lg p-4 text-center cursor-pointer" ondragover="event.preventDefault()" ondrop="event.preventDefault();factAgregar(event.dataTransfer.files)" style="border-color:#475569"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="factAgregar(this.files);this.value=''"><b>📎 Tocá para elegir archivos</b><div class="small text-slate-500">o arrastralos acá</div></label>
   <div id="factLista" class="space-y-3"></div></div>`);
  factRenderLista();
@@ -5009,14 +5104,14 @@ function factRenderCard(id){const it=FACT.cola.find(x=>x.id===id),el=document.ge
 function factAvisoHTML(a){const col=a.t==='err'?'#fb7185':a.t==='warn'?'#fbbf24':'#94a3b8';return `<div class="small" style="color:${col}">${a.t==='err'?'⛔':a.t==='warn'?'⚠️':'ℹ️'} ${esc(a.m)}</div>`}
 function factCardHTML(it){
  const f=it.f,n=it.id;
- const cab=`<div class="flex justify-between gap-2 items-start"><div class="min-w-0"><b class="break-all">${esc(it.nombre)}</b><div class="small text-slate-500">${it.estado==='leyendo'?'⏳ Leyendo...':it.estado==='registrada'?'✅ Registrada':it.estado==='error'?'⛔ '+esc(it.msg):it.origen==='qr'?'✅ QR de ARCA leído':it.origen==='texto'?'🟡 Leído del texto (revisar)':'✍️ Carga asistida'}</div></div>${it.estado!=='registrada'?`<button type="button" onclick="factQuitar(${n})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700" style="flex:none">Quitar</button>`:''}</div>`;
+ const cab=`<div class="flex justify-between gap-2 items-start"><div class="min-w-0"><b class="break-all">${esc(it.nombre)}</b><div class="small text-slate-500">${it.estado==='leyendo'?`<span id="factProg${n}">⏳ ${esc(it.prog||'Leyendo...')}</span>`:it.estado==='registrada'?'✅ Registrada':it.estado==='error'?'⛔ '+esc(it.msg):it.origen==='qr'?'✅ QR de ARCA leído':it.origen==='texto'?'🟡 Leído del texto (revisar)':it.origen==='remito'?'🔎 Remito leído de la foto (revisar)':'✍️ Carga asistida'}</div></div>${it.estado!=='registrada'?`<button type="button" onclick="factQuitar(${n})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700" style="flex:none">Quitar</button>`:''}</div>`;
  if(it.estado==='leyendo'||it.estado==='error'||it.estado==='registrada')return `<div class="border rounded-lg p-3 space-y-2">${cab}${it.estado==='registrada'?`<div class="small">${esc(it.resumen||'')}</div>`:''}</div>`;
  const prov=(state.proveedores||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
  const sel=`<select id="fc${n}_prov" onchange="factCambiarProv(${n})" class="border p-2 rounded w-full"><option value="">— Elegí el proveedor —</option>${prov.map(p=>`<option value="${p.id}" ${String(f.provId)===String(p.id)?'selected':''}>${esc(p.nombre)}${p.cuit?'':' (sin CUIT)'}</option>`).join('')}<option value="__nuevo__" ${f.provId==='__nuevo__'?'selected':''}>➕ Crear proveedor nuevo…</option></select>`;
  const nuevo=f.provId==='__nuevo__'?`<div class="grid grid-cols-2 gap-2 mt-2"><input id="fc${n}_pnom" class="border p-2 rounded" placeholder="Nombre del proveedor" value="${esc(f.provNombre)}"><input id="fc${n}_pcuit" class="border p-2 rounded" placeholder="CUIT" value="${esc(f.cuitEmisor)}"></div>`:'';
- const provHint=f.provId&&f.provId!=='__nuevo__'?(it.provPor==='cuit'?'<div class="small" style="color:#34d399">✓ Proveedor encontrado por CUIT</div>':it.sugerido?'<div class="small" style="color:#fbbf24">Sugerido por el nombre. Confirmá que sea el correcto.</div>':(f.cuitEmisor?'<div class="small text-slate-500">Se va a guardar el CUIT en este proveedor.</div>':'')):(f.cuitEmisor&&f.provId!=='__nuevo__'?`<div class="small text-slate-500">No hay un proveedor con el CUIT ${esc(factCuitFmt(f.cuitEmisor))}${it.nombreARCA?` (ARCA: ${esc(it.nombreARCA)})`:''}. Elegilo de la lista o creá uno nuevo.</div>`:'');
+ const provHint=f.provId&&f.provId!=='__nuevo__'?(it.provPor==='cuit'?'<div class="small" style="color:#34d399">✓ Proveedor encontrado por CUIT</div>':it.provPor==='formato'?'<div class="small" style="color:#34d399">✓ Proveedor asignado por el formato del comprobante (el papel no lo dice). Si no es, cambialo y queda recordado.</div>':it.sugerido?'<div class="small" style="color:#fbbf24">Sugerido por el nombre. Confirmá que sea el correcto.</div>':(f.cuitEmisor?'<div class="small text-slate-500">Se va a guardar el CUIT en este proveedor.</div>':'')):(f.cuitEmisor&&f.provId!=='__nuevo__'?`<div class="small text-slate-500">No hay un proveedor con el CUIT ${esc(factCuitFmt(f.cuitEmisor))}${it.nombreARCA?` (ARCA: ${esc(it.nombreARCA)})`:''}. Elegilo de la lista o creá uno nuevo.</div>`:'');
  const tipoSel=`<select id="fc${n}_tipo" class="border p-2 rounded w-full">${FACT_TIPO_OPC.map(o=>`<option value="${o[0]}" ${f.tipo===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`;
- const prev=it.thumb?`<div><img src="${it.thumb}" alt="Vista previa" onclick="factAbrirOriginal(${n})" style="max-width:100%;max-height:${it.origen==='manual'?460:170}px;cursor:zoom-in;border-radius:6px;border:1px solid #475569"><div class="small text-slate-500">Tocá la imagen para verla completa.</div></div>`:'';
+ const prev=it.thumb?`<div><img src="${it.thumb}" alt="Vista previa" onclick="factAbrirOriginal(${n})" style="max-width:100%;max-height:${(it.origen==='manual'||it.origen==='remito')?460:170}px;cursor:zoom-in;border-radius:6px;border:1px solid #475569"><div class="small text-slate-500">Tocá la imagen para verla completa.</div></div>`:'';
  const plazos=[5,7,15,30].map(d=>`<button type="button" onclick="factPlazo(${n},${d})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700">+${d} d</button>`).join(' ');
  const form=`<div class="space-y-2">
   <div><label class="small text-slate-500">Proveedor</label>${sel}${nuevo}${provHint}</div>
@@ -5028,7 +5123,7 @@ function factCardHTML(it){
  </div>`;
  const av=it.avisos.map(factAvisoHTML).join('');
  const bloqueado=it.avisos.some(a=>a.t==='err');
- return `<div class="border rounded-lg p-3 space-y-3">${cab}<div class="${it.origen==='manual'&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">✅ Registrar compra (queda pendiente de pago)</button></div>`;
+ return `<div class="border rounded-lg p-3 space-y-3">${cab}<div class="${(it.origen==='manual'||it.origen==='remito')&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">✅ Registrar compra (queda pendiente de pago)</button></div>`;
 }
 function factGuardarCampos(id){
  const it=FACT.cola.find(x=>x.id===id);if(!it)return null;const g=k=>document.getElementById(`fc${id}_${k}`),f=it.f;
@@ -5096,6 +5191,7 @@ async function factRegistrar(id){
   const prov=(state.proveedores||[]).find(p=>String(p.id)===String(provId));
   if(f.cuitEmisor&&factCuitValido(f.cuitEmisor)&&prov&&!factSoloDig(prov.cuit)){try{await dbUpdate('proveedores',provId,{cuit:factSoloDig(f.cuitEmisor)})}catch(_){}}
   factAprenderCuit(f.cuitReceptor);
+  if(it.origen==='remito'){try{localStorage.setItem('fact_remito_prov',String(provId))}catch(_){}}
   await cargarSupabase(true,['compras','caja','proveedores']);try{await finpCargar()}catch(_){}
   try{actualizarSelectProveedores();renderCompras()}catch(_){}
   const nomP=((state.proveedores||[]).find(p=>String(p.id)===String(provId))||{}).nombre||f.provNombre;
@@ -5280,9 +5376,10 @@ async function confirmarVentaStock(i){
  if(precio<=0)return alert('Ingresá un precio de venta válido.');
  const total=redondear2(precio*cant),costo=redondear2(x.costo*cant),producto=[x.marca,x.modelo,x.variante].map(t=>String(t||'').trim()).filter(Boolean).join(' ');
  const pagoTxt=document.getElementById('svPago')?.value;
- const pago=(pagoTxt===''||pagoTxt==null)?total:Math.max(0,+pagoTxt||0);
+ let pago=(pagoTxt===''||pagoTxt==null)?total:Math.max(0,+pagoTxt||0);
  if(pago>total)return alert('El pago no puede superar el total.');
- let pagos=null;try{pagos=pmPagos('sv',pago,medio)}catch(e){return alert(e.message)}
+ let pagos=null;try{pagos=pmPagos('sv',0,medio)}catch(e){return alert(e.message)}
+ if(pagos)pago=redondear2(pagos.reduce((a,x)=>a+x.monto,0));
  const btn=document.getElementById('btnConfirmarVentaStock');if(btn)btn.disabled=true;
  try{
   let cliente=state.clientes.find(c=>(documento&&String(c.documento||'').replace(/\D/g,'')===documento.replace(/\D/g,''))||(telefono&&normalizarTelefono(c.telefono)===normalizarTelefono(telefono)));
@@ -5529,7 +5626,8 @@ function actualizarResumenPagoVenta(){
  const total=(+document.getElementById('vPrecio')?.value||0)*cantidad;
  const sena=Math.max(0,+document.getElementById('vSena')?.value||0);
  const aCuenta=!!document.getElementById('vACuenta')?.checked;
- const pago=Math.min(total,aCuenta?sena:(sena>0?sena:total));
+ let pago=Math.min(total,aCuenta?sena:(sena>0?sena:total));
+ try{const c=pmCalc('v');if(c.multi&&!c.error)pago=c.ahora}catch(_){}
  const saldo=Math.max(0,total-pago);
  if(document.getElementById('vResumenTotal'))vResumenTotal.textContent=money(total);
  if(document.getElementById('vResumenSena'))vResumenSena.textContent=money(pago);
@@ -5581,43 +5679,53 @@ function stockCoincidenteVenta(v){
 const PM={v:[],sv:[]};
 const PM_MEDIO={v:'vMedio',sv:'svMedio'};
 function pmOpciones(pref){const s=document.getElementById(PM_MEDIO[pref]);return s?[...s.options].filter(o=>o.value!=='').map(o=>o.value):[]}
-function pmAhora(pref){
- if(pref==='v'){
-  const cant=Math.max(1,+document.getElementById('vCantidad')?.value||1),total=(+document.getElementById('vPrecio')?.value||0)*cant,sena=Math.max(0,+document.getElementById('vSena')?.value||0),ac=!!document.getElementById('vACuenta')?.checked;
-  return redondear2(Math.min(total,ac?sena:(sena>0?sena:total)));
- }
- const cant=Math.max(1,+document.getElementById('svCantidad')?.value||1),total=redondear2((+document.getElementById('svPrecio')?.value||0)*cant),t=document.getElementById('svPago')?.value;
- return (t===''||t==null)?total:Math.min(total,Math.max(0,+t||0));
+/* Modelo: el campo "Seña / pago ahora" es lo que se paga con el MEDIO PRINCIPAL; cada "otro medio" se SUMA.
+   Campo vacío (y no "a cuenta") = el principal paga lo que falta para completar el total. */
+function pmCalc(pref){
+ const num=id=>{const e=document.getElementById(id);return e?e.value:''};
+ let total,campo,aCuenta=false;
+ if(pref==='v'){const cant=Math.max(1,+num('vCantidad')||1);total=redondear2((+num('vPrecio')||0)*cant);campo=Math.max(0,+num('vSena')||0);aCuenta=!!document.getElementById('vACuenta')?.checked}
+ else{const cant=Math.max(1,+num('svCantidad')||1);total=redondear2((+num('svPrecio')||0)*cant);const t=num('svPago');campo=(t===''||t==null)?0:Math.max(0,+t||0);if(t===''||t==null)aCuenta=false}
+ const rows=PM[pref]||[],extra=redondear2(rows.reduce((a,r)=>a+(+r.monto||0),0)),multi=rows.length>0;
+ const o={total,extra,multi,campo,aCuenta,main:0,ahora:0,saldo:0,error:''};
+ if(!multi){
+  o.ahora=redondear2(Math.min(total,pref==='v'?(aCuenta?campo:(campo>0?campo:total)):(campo>0?campo:total)));o.main=o.ahora;
+ }else if(campo>0){o.main=campo;o.ahora=redondear2(campo+extra)}
+ else if(pref==='v'&&aCuenta){o.error='En una venta a cuenta con varios medios, poné en "Señal recibida" cuánto se pagó con el medio principal.'}
+ else{o.main=redondear2(total-extra);o.ahora=total;if(o.main<=0.004)o.error=`Los otros medios (${money(extra)}) ya cubren el total (${money(total)}). Dejá solo ese medio o bajá algún monto.`}
+ if(multi&&!o.error&&o.ahora>total+0.004)o.error=`Entre todos los medios suman ${money(o.ahora)} y la venta es de ${money(total)}. Bajá algún monto.`;
+ o.saldo=Math.max(0,redondear2(total-o.ahora));
+ return o;
 }
+function pmAhora(pref){return pmCalc(pref).ahora}
 function pmRender(pref){
  const box=document.getElementById('pmBox_'+pref);if(!box)return;
  const ops=pmOpciones(pref),rows=PM[pref];
  box.innerHTML=rows.map((r,i)=>`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="small text-slate-500" style="min-width:6.5rem">También paga con</span><select class="border p-2 rounded-lg" style="min-width:12rem" onchange="pmCambiar('${pref}',${i},'medio',this.value)"><option value="">— Medio —</option>${ops.map(o=>`<option${o===r.medio?' selected':''}>${esc(o)}</option>`).join('')}</select><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="Monto" value="${esc(String(r.monto))}" oninput="pmCambiar('${pref}',${i},'monto',this.value)" class="border p-2 rounded-lg" style="width:9rem"><button type="button" onclick="pmQuitar('${pref}',${i})" title="Quitar este medio" class="text-rose-400" style="padding:0 8px">✕</button></div>`).join('')
   +`<div id="pmResto_${pref}" class="small" style="margin-top:6px"></div>`
   +(rows.length<4?`<button type="button" onclick="pmAgregar('${pref}')" class="small text-sky-400 underline" style="margin-top:6px;background:none;border:0;cursor:pointer;padding:0">➕ Pagar una parte con otro medio de pago</button>`:'');
- pmResumen(pref);
+ pmRefrescar(pref);
 }
+function pmRefrescar(pref){if(pref==='v'&&typeof actualizarResumenPagoVenta==='function')actualizarResumenPagoVenta();else pmResumen(pref)}
 function pmAgregar(pref){PM[pref].push({medio:'',monto:''});pmRender(pref)}
 function pmQuitar(pref,i){PM[pref].splice(i,1);pmRender(pref)}
-function pmCambiar(pref,i,campo,val){if(PM[pref][i]){PM[pref][i][campo]=val;pmResumen(pref)}}
+function pmCambiar(pref,i,campo,val){if(PM[pref][i]){PM[pref][i][campo]=val;pmRefrescar(pref)}}
 function pmReset(pref){PM[pref]=[];pmRender(pref)}
 function pmResumen(pref){
  const el=document.getElementById('pmResto_'+pref);if(!el)return;
  if(!PM[pref].length){el.textContent='';return}
- const ahora=pmAhora(pref),extra=redondear2(PM[pref].reduce((a,r)=>a+(+r.monto||0),0)),resto=redondear2(ahora-extra);
- const main=document.getElementById(PM_MEDIO[pref])?.value||'el medio principal';
- el.style.color=(ahora<=0||resto<=0)?'#fb7185':'#34d399';
- el.textContent=ahora<=0?'Para dividir el pago tiene que haber un pago ahora (no puede ser venta a cuenta sin seña).':resto<=0?`Los otros medios (${money(extra)}) tienen que ser menos que el pago de ahora (${money(ahora)}).`:`Con ${main}: ${money(resto)} · Otros medios: ${money(extra)} · Pago ahora: ${money(ahora)}`;
+ const c=pmCalc(pref),main=document.getElementById(PM_MEDIO[pref])?.value||'el medio principal';
+ const falta=PM[pref].some(r=>!(+r.monto>0));
+ el.style.color=c.error?'#fb7185':'#34d399';
+ el.textContent=c.error||`Con ${main}: ${money(c.main)} · Otros medios: ${money(c.extra)} · Pago ahora: ${money(c.ahora)}${c.saldo>0?' · Saldo: '+money(c.saldo):''}`;
+ if(falta&&!c.error)el.style.color='#fbbf24';
 }
 /* Devuelve [{medio,monto}] con el principal primero, o null si no se dividió el pago. Lanza Error si algo falta. */
-function pmPagos(pref,ahora,medioMain){
+function pmPagos(pref,_ahora,medioMain){
  const rows=PM[pref];if(!rows.length)return null;
- if(!(ahora>0))throw new Error('Para pagar con varios medios tiene que haber un pago ahora. Una venta a cuenta sin seña no lleva pagos.');
- let suma=0;
- rows.forEach((r,i)=>{if(!r.medio)throw new Error(`Elegí el medio del pago adicional ${i+1}.`);const m=redondear2(+r.monto||0);if(m<=0)throw new Error(`Ingresá el monto que se paga con ${r.medio}.`);suma+=m});
- suma=redondear2(suma);const resto=redondear2(ahora-suma);
- if(resto<=0.004)throw new Error(`Los otros medios suman ${money(suma)} y el pago de ahora es ${money(ahora)}: el medio principal (${medioMain}) tiene que cobrar el resto. Bajá algún monto.`);
- return [{medio:medioMain,monto:resto},...rows.map(r=>({medio:r.medio,monto:redondear2(+r.monto)}))];
+ rows.forEach((r,i)=>{if(!r.medio)throw new Error(`Elegí el medio del pago adicional ${i+1}.`);if(!((+r.monto||0)>0))throw new Error(`Ingresá el monto que se paga con ${r.medio}.`)});
+ const c=pmCalc(pref);if(c.error)throw new Error(c.error);
+ return [{medio:medioMain,monto:c.main},...rows.map(r=>({medio:r.medio,monto:redondear2(+r.monto)}))];
 }
 function pmMedioTxt(pagos){return [...new Set(pagos.map(p=>p.medio))].join(' + ')}
 function pmLlamarMulti(args){
@@ -5644,12 +5752,13 @@ async function guardarVenta(){
  const sena=Math.max(0,+vSena.value||0);if(sena>total)return alert('La seña no puede ser mayor al total de la venta.');
  // Seña 0 sin "a cuenta" = venta cobrada completa (como siempre). "A cuenta" deja el total como saldo del cliente.
  const aCuenta=!!document.getElementById('vACuenta')?.checked;
- const pagoInicial=aCuenta?sena:(sena>0?sena:total);
+ let pagoInicial=aCuenta?sena:(sena>0?sena:total);
+ let pagos=null;try{pagos=pmPagos('v',0,elMedio.value)}catch(e){return alert(e.message)}
+ if(pagos)pagoInicial=redondear2(pagos.reduce((a,x)=>a+x.monto,0));
  const saldo=Math.max(0,redondear2(total-pagoInicial));
  const documento=vDocumento.value.trim();
  const email=vEmail.value.trim();
  const tipoVenta=tipoVentaActual();
- let pagos=null;try{pagos=pmPagos('v',pagoInicial,elMedio.value)}catch(e){return alert(e.message)}
  const v={fecha:fechaHoraLocal(document.getElementById('vFecha')?.value||null),tipoVenta,cliente:vCliente.value.trim()||'Consumidor final',telefono:vTelefono.value.trim(),cliente_documento:documento||null,marca:valorMarcaVenta()||null,modelo:valorModeloVenta()||null,producto:vProducto.value.trim()||'Venta general',total,costo,ganancia:total-costo,cantidad,medio:vMedio.value,notas:vNotas.value.trim(),nro_serie:vNroSerie.value.trim()||null,sena:pagoInicial<total?pagoInicial:0,pagado:pagoInicial<total?0:total,precio_cobrado:saldo};
  if(pagos)v.medio=pmMedioTxt(pagos);
  if(saldo>0&&(v.cliente==='Consumidor final'||(!v.telefono&&!documento)))return alert('Para dejar saldo pendiente cargá el nombre del cliente y su WhatsApp o documento: la deuda tiene que quedar a nombre de alguien.');
