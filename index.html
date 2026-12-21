@@ -1175,6 +1175,7 @@ html body .item-operativo .small{color:var(--acc-tx)}
    <div class="bg-amber-50 border border-amber-200 rounded-lg p-2"><div class="grid grid-cols-3 gap-1 text-center"><div><span class="small text-slate-500">Total</span><div id="vResumenTotal" class="font-bold text-sm">$0</div></div><div><span class="small text-slate-500">Ahora</span><div id="vResumenSena" class="font-bold text-emerald-700 text-sm">$0</div></div><div><span class="small text-slate-500">Saldo</span><div id="vResumenSaldo" class="font-bold text-amber-700 text-sm">$0</div></div></div></div>
   </div>
   <div id="pmBox_v" class="mt-2"></div>
+  <div id="pdBox_v"></div>
   <label class="flex items-center gap-2 text-sm mt-2"><input id="vACuenta" type="checkbox" onchange="actualizarResumenPagoVenta()"> <b>Venta a cuenta</b> (fiado): con seña $0 no entra nada a Caja y queda todo como saldo del cliente. Si la seña es mayor a $0 y menor al total, en Caja se registra sólo la seña.</label>
   </div>
   <div class="v-grupo mt-4">
@@ -1936,7 +1937,7 @@ const MAPEO_TABLAS={
  conceptos:['conceptos',x=>({id:x.id,nombre:x.nombre||''}),l=>l.filter(x=>x.nombre&&!['venta','ventas','reparaciones','reparación','reparacion','venta bicicletas'].includes(x.nombre.trim().toLowerCase()))],
  inventario_bicicletas:['stock',x=>({id:x.id,marca:x.marca||'',modelo:x.modelo||'',color:x.color||'',talle:x.talle||'',variante:[x.color,x.talle].filter(Boolean).join(' / '),nroSerie:x.nro_serie||'',sku:x.sku||'',precio:Number(x.precio)||0,costo:Number(x.costo)||0,cantidad:Number(x.stock)||0,minimo:(x.stock_minimo==null?null:Number(x.stock_minimo)),estado:x.estado||'Disponible'})],
  taller:['ots',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha_ingreso||x.created_at||new Date().toISOString(),cliente:x.cliente||'',telefono:x.telefono||'',email:cli?.email||'',bici:x.bicicleta||'',trabajo:x.trabajo||'',presupuesto:Number(x.presupuesto)||0,sena:Number(x.sena)||0,pagado:Number(x.precio_pagado)||0,costo:Number(x.costo)||0,estado:x.estado||'En taller',montoCobrar:Number(x.precio_cobrado)||0,promesa:x.fecha_promesa||'',prioridad:x.prioridad||'Normal',fechaPrioridad:x.fecha_prioridad||'',clienteId:x.cliente_id||null,fechaLista:x.fecha_lista||'',fechaEntrega:x.fecha_entrega||'',resenaPedida:x.resena_pedida_at||'',avisado:x.avisado_at||''})}],
- ventas:['ventas',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),cliente:x.cliente||'Consumidor final',telefono:x.telefono||cli?.telefono||'',producto:x.producto||'Venta general',total:Number(x.total)||0,costo:Number(x.costo)||0,ganancia:Number(x.ganancia ?? ((Number(x.total)||0)-(Number(x.costo)||0))),cantidad:Number(x.cantidad)||1,medio:x.medio||x.medio_pago||'Efectivo',notas:x.notas||'',clienteId:x.cliente_id||null,documento:x.cliente_documento||'',condicionIva:x.condicion_iva||'',nroSerie:x.nro_serie||'',marca:x.marca||'',modelo:x.modelo||'',sena:Number(x.sena)||0,pagado:Number(x.pagado)||0,montoCobrar:(x.precio_cobrado==null?null:Number(x.precio_cobrado)||0),facturaEstado:x.factura_estado||'',facturaTipo:x.factura_tipo||'',facturaNumero:x.factura_numero||'',facturaPuntoVenta:x.factura_punto_venta||'',cae:x.cae||'',caeVencimiento:x.cae_vencimiento||'',facturaFecha:x.factura_fecha||'',facturaCuenta:x.factura_cuenta||'',tipoVenta:x.tipoVenta||x.tipo_venta||'',email:x.cliente_email||cli?.email||'',direccion:x.cliente_direccion||cli?.direccion||'',stockId:x.stock_id||'',resenaPedida:x.resena_pedida_at||''})}],
+ ventas:['ventas',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),cliente:x.cliente||'Consumidor final',telefono:x.telefono||cli?.telefono||'',producto:x.producto||'Venta general',total:Number(x.total)||0,costo:Number(x.costo)||0,ganancia:Number(x.ganancia ?? ((Number(x.total)||0)-(Number(x.costo)||0))),cantidad:Number(x.cantidad)||1,medio:x.medio||x.medio_pago||'Efectivo',notas:x.notas||'',clienteId:x.cliente_id||null,proveedorDirectoId:x.proveedor_directo_id||null,documento:x.cliente_documento||'',condicionIva:x.condicion_iva||'',nroSerie:x.nro_serie||'',marca:x.marca||'',modelo:x.modelo||'',sena:Number(x.sena)||0,pagado:Number(x.pagado)||0,montoCobrar:(x.precio_cobrado==null?null:Number(x.precio_cobrado)||0),facturaEstado:x.factura_estado||'',facturaTipo:x.factura_tipo||'',facturaNumero:x.factura_numero||'',facturaPuntoVenta:x.factura_punto_venta||'',cae:x.cae||'',caeVencimiento:x.cae_vencimiento||'',facturaFecha:x.factura_fecha||'',facturaCuenta:x.factura_cuenta||'',tipoVenta:x.tipoVenta||x.tipo_venta||'',email:x.cliente_email||cli?.email||'',direccion:x.cliente_direccion||cli?.direccion||'',stockId:x.stock_id||'',resenaPedida:x.resena_pedida_at||''})}],
  compras:['compras',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),proveedor:x.proveedor||'',producto:x.producto||'',cantidad:Number(x.cantidad)||0,costo:Number(x.costo)||0,total:Number(x.total)||0,medio:x.medio||x.medio_pago||'Otro',stockId:x.stock_id||'',proveedorId:x.proveedor_id==null?null:x.proveedor_id,comprobante:x.comprobante||'',legacy:x.legacy!==false,fechaFactura:x.fecha_factura||'',vencimiento:x.vencimiento||'',tipoComp:x.tipo_comprobante||'',cae:x.cae||'',cuitEmisor:x.cuit_emisor||'',neto:x.neto==null?null:Number(x.neto),iva:x.iva==null?null:Number(x.iva),archivo:x.archivo||'',_m:(window.__factSeen=true,('vencimiento' in x)&&(window.__factMig=true),0)})],
  proveedores:['proveedores',x=>({id:x.id,nombre:x.nombre||'',contacto:x.contacto||'',cuit:x.cuit||'',fecha:x.created_at||new Date().toISOString()})],
  arqueos:['arqueos',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),teorico:Number(x.teorico)||0,real:Number(x.real)||0,diferencia:Number(x.diferencia)||0,obs:x.obs||x.observaciones||'',tipo:x.tipo||'cierre'})],
@@ -4196,7 +4197,7 @@ function finpBanners(){
  if(FIN2.ok&&finpDueno()){
   if(FIN2.pend.length){
    const tot=FIN2.pend.reduce((a,x)=>a+x.monto,0);
-   h+=`<div class="card p-4 border border-amber-300 bg-amber-50 text-amber-900"><div class="font-semibold">⚠️ ${FIN2.pend.length} cobro(s) pagado(s) directo a un proveedor sin aplicar · ${money(tot)}</div><div class="small mb-2">El cliente pagó con transferencia a un proveedor. Falta decir a cuál, para que le baje la deuda.</div>${FIN2.pend.slice(0,6).map(x=>`<div class="flex flex-wrap justify-between gap-2 items-center border-t border-amber-200 py-1 text-sm"><span>${finpFechaCorta(x.fecha)} · ${esc(x.concepto||x.descripcion||'Cobro')} · <b class="money">${money(x.monto)}</b>${finpPendienteVentaHTML(x)}</span><button type="button" onclick="finpAbrirAplicar(${x.id})" class="bg-amber-600 text-white px-3 py-1 rounded-lg text-sm">Aplicar a proveedor</button></div>`).join('')}${FIN2.pend.length>6?`<div class="small mt-1">y ${FIN2.pend.length-6} más…</div>`:''}</div>`;
+   h+=`<div class="card p-4 border border-amber-300 bg-amber-50 text-amber-900"><div class="font-semibold">⚠️ ${FIN2.pend.length} cobro(s) pagado(s) directo a un proveedor sin aplicar · ${money(tot)}</div><div class="small mb-2">El cliente pagó con transferencia a un proveedor. Falta decir a cuál, para que le baje la deuda.</div>${FIN2.pend.slice(0,6).map(x=>`<div class="flex flex-wrap justify-between gap-2 items-center border-t border-amber-200 py-1 text-sm"><span>${finpFechaCorta(x.fecha)} · ${esc(x.concepto||x.descripcion||'Cobro')} · <b class="money">${money(x.monto)}</b>${finpPendienteVentaHTML(x)}</span><button type="button" onclick="finpAbrirAplicar(${x.id})" class="bg-amber-600 text-white px-3 py-1 rounded-lg text-sm">${finpProvIndicado(x.id)?'Aplicar a '+esc(finpProvIndicado(x.id).nombre):'Aplicar a proveedor'}</button></div>`).join('')}${FIN2.pend.length>6?`<div class="small mt-1">y ${FIN2.pend.length-6} más…</div>`:''}</div>`;
   }
   const sc=Object.values(FIN2.prov).filter(p=>p.sinConf>0).sort((a,b)=>String(a.sinConfDesde).localeCompare(String(b.sinConfDesde)));
   if(sc.length){
@@ -4344,6 +4345,11 @@ async function finpConfirmarPago(provId){
  }catch(e){alert('No se registró el pago.\n\n'+e.message);if(btn){btn.disabled=false;btn.textContent='Registrar pago'}}
 }
 /* ---- cliente pagó directo a un proveedor ---- */
+function finpProvIndicado(cajaId){
+ const m=(state.movimientos||[]).find(y=>String(y.id)===String(cajaId));if(!m)return null;
+ const v=ventaDeMovimientoCaja(m);if(!v||!v.proveedorDirectoId)return null;
+ const p=(state.proveedores||[]).find(x=>String(x.id)===String(v.proveedorDirectoId))||FIN2.prov[String(v.proveedorDirectoId)];return p?{id:p.id,nombre:p.nombre}:null;
+}
 function finpAbrirAplicar(cajaId){
  if(!finpDueno())return alert('Solo el dueño puede aplicar pagos directos a proveedores.');
  const x=FIN2.pend.find(k=>String(k.id)===String(cajaId));if(!x)return alert('Ese cobro ya no está pendiente.');
@@ -4356,6 +4362,8 @@ function finpAbrirAplicar(cajaId){
   <div><label class="small">Referencia (N° de operación, comprobante del cliente)</label><input id="faRef" class="border p-2 rounded w-full" placeholder="Obligatoria: sirve para pedirle confirmación al proveedor"></div>
   <div id="faImput"></div>
   <button id="faBtn" type="button" onclick="finpConfirmarAplicar(${x.id})" class="bg-blue-600 text-white px-4 py-2 rounded w-full font-semibold">Aplicar pago</button></div>`);
+ const pi=finpProvIndicado(x.id);
+ if(pi){const sel=document.getElementById('faProv');if(sel){sel.value=String(pi.id);finpAplicarCambio();sel.insertAdjacentHTML('afterend','<div class="small" style="color:#34d399">✓ Proveedor indicado al cargar la venta: '+esc(pi.nombre)+'. Confirmá la referencia.</div>')}}
 }
 function finpAplicarCambio(){
  const v=document.getElementById('faProv')?.value;
@@ -5347,7 +5355,7 @@ function prExportarCSV(){
 function venderStock(i){
  const x=state.stock.find(s=>String(s.id)===String(i));if(!x||x.cantidad<=0)return alert('Este producto no tiene stock disponible.');
  const producto=(x.marca+' '+x.modelo).trim();
- PM.sv=[];
+ PM.sv=[];PD.sv='';
  abrirModal('💰 Vender desde Stock',`<div class="space-y-4">
   <div class="bg-slate-50 border rounded-lg p-3 text-sm"><b>${esc(producto)}</b><br>Serie: <span class="font-mono">${esc(x.nroSerie||'-')}</span> · Disponible: ${x.cantidad} · Precio: <b>${money(x.precio)}</b></div>
   <div><h4 class="font-semibold mb-2">Datos del comprador / futura factura ARCA</h4><div class="grid grid-cols-2 gap-2">
@@ -5361,6 +5369,7 @@ function venderStock(i){
   <div class="grid grid-cols-3 gap-2"><div><label class="small text-slate-500">Cantidad</label><input id="svCantidad" type="number" min="1" max="${x.cantidad}" value="1" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Precio unitario</label><input id="svPrecio" type="number" min="0" value="${x.precio}" class="border p-2 rounded w-full"></div><div><label class="small text-slate-500">Medio de pago</label><select id="svMedio" class="border p-2 rounded w-full"><option value="">— Elegir —</option>${opcionesMedio('')}</select></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Seña / pago ahora (vacío = total)</label><input id="svPago" type="number" min="0" class="border p-2 rounded w-full" placeholder="Total"></div><div class="small text-slate-500" style="align-self:end">Si cobrás menos que el total, el resto queda como saldo pendiente de la venta.</div></div>
   <div id="pmBox_sv"></div>
+  <div id="pdBox_sv"></div>
   <textarea id="svNotas" class="border p-2 rounded w-full" rows="2" placeholder="Notas de la venta / facturación"></textarea>
   <button id="btnConfirmarVentaStock" onclick="confirmarVentaStock('${x.id}')" class="bg-emerald-600 text-white px-4 py-2 rounded w-full font-semibold">✅ Confirmar venta</button>
  </div>`);pmRender('sv');
@@ -5379,6 +5388,7 @@ async function confirmarVentaStock(i){
  let pago=(pagoTxt===''||pagoTxt==null)?total:Math.max(0,+pagoTxt||0);
  if(pago>total)return alert('El pago no puede superar el total.');
  let pagos=null;try{pagos=pmPagos('sv',0,medio)}catch(e){return alert(e.message)}
+ const pd1=pdValor('sv');if(pd1==='falta'){const e=document.getElementById('pdSel_sv');if(e){e.style.outline='2px solid #fb7185';e.focus()}return alert('Elegí a qué proveedor le pagó el cliente. Si todavía no sabés, elegí "Decidir después".')}
  if(pagos)pago=redondear2(pagos.reduce((a,x)=>a+x.monto,0));
  const btn=document.getElementById('btnConfirmarVentaStock');if(btn)btn.disabled=true;
  try{
@@ -5390,6 +5400,7 @@ async function confirmarVentaStock(i){
   }
   const venta={fecha:fechaHoraLocal(),tipoVenta:'Bicicleta',cliente:nombre,telefono,cliente_id:cliente.id,cliente_documento:documento||null,producto,total,costo,ganancia:total-costo,cantidad:cant,medio,notas:[textoVarianteFactura(x),notas].filter(Boolean).join(' · '),nro_serie:x.nroSerie||null,marca:x.marca||null,modelo:x.modelo||null,sena:pago<total?pago:0,pagado:pago<total?0:total,precio_cobrado:redondear2(total-pago)};
   // v7: venta + descuento de stock (controlado en el servidor, sin pisar otras ventas simultáneas) + Caja con origen y cliente, todo junto.
+  if(pd1)venta.proveedor_directo_id=pd1;
   if(pagos){venta.medio=pmMedioTxt(pagos);await pmLlamarMulti({p_venta:venta,p_pagos:pagos,p_stock_id:String(x.id),p_detalle:producto+' - Cliente: '+nombre,p_concepto:conceptoCajaVenta(venta)})}
   else await rpc('crm_crear_venta_v1',{p_venta:venta,p_pago:pago,p_medio:medio,p_stock_id:String(x.id),p_detalle:producto+' - Cliente: '+nombre,p_concepto:conceptoCajaVenta(venta)});
   cerrarModal();await cargarSupabase(true,['ventas','caja','inventario_bicicletas','clientes']);alert('Venta registrada. El comprador fue guardado/actualizado en CRM y quedó en su historial.');
@@ -5706,11 +5717,11 @@ function pmRender(pref){
   +(rows.length<4?`<button type="button" onclick="pmAgregar('${pref}')" class="small text-sky-400 underline" style="margin-top:6px;background:none;border:0;cursor:pointer;padding:0">➕ Pagar una parte con otro medio de pago</button>`:'');
  pmRefrescar(pref);
 }
-function pmRefrescar(pref){if(pref==='v'&&typeof actualizarResumenPagoVenta==='function')actualizarResumenPagoVenta();else pmResumen(pref)}
+function pmRefrescar(pref){pdRender(pref);if(pref==='v'&&typeof actualizarResumenPagoVenta==='function')actualizarResumenPagoVenta();else pmResumen(pref)}
 function pmAgregar(pref){PM[pref].push({medio:'',monto:''});pmRender(pref)}
 function pmQuitar(pref,i){PM[pref].splice(i,1);pmRender(pref)}
 function pmCambiar(pref,i,campo,val){if(PM[pref][i]){PM[pref][i][campo]=val;pmRefrescar(pref)}}
-function pmReset(pref){PM[pref]=[];pmRender(pref)}
+function pmReset(pref){PM[pref]=[];pdReset(pref);pmRender(pref)}
 function pmResumen(pref){
  const el=document.getElementById('pmResto_'+pref);if(!el)return;
  if(!PM[pref].length){el.textContent='';return}
@@ -5731,8 +5742,25 @@ function pmMedioTxt(pagos){return [...new Set(pagos.map(p=>p.medio))].join(' + '
 function pmLlamarMulti(args){
  return rpc('crm_crear_venta_multi_v1',args).catch(e=>{if(/Could not find|does not exist|schema cache/i.test(String(e.message||e)))throw new Error('Falta correr migracion_pagos_multiples.sql en Supabase para cargar ventas con varios medios de pago.');throw e});
 }
+/* ---- Pago directo a proveedor: elegir qué proveedor recibió la transferencia del cliente ---- */
+const PD_MEDIO='Pago directo a proveedor';
+const PD={v:'',sv:''};
+function pdNecesita(pref){const m=document.getElementById(PM_MEDIO[pref])?.value;return m===PD_MEDIO||(PM[pref]||[]).some(r=>r.medio===PD_MEDIO)}
+function pdRender(pref){
+ const box=document.getElementById('pdBox_'+pref);if(!box)return;
+ const need=pdNecesita(pref);
+ if(!need){if(box.innerHTML){box.innerHTML='';box.dataset.on=''}PD[pref]='';return}
+ if(box.dataset.on==='1'&&document.getElementById('pdSel_'+pref))return;
+ const provs=(state.proveedores||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+ box.dataset.on='1';
+ box.innerHTML=`<div style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,.08)"><label class="small" style="color:#38bdf8;font-weight:600">Proveedor que recibió el pago *</label><select id="pdSel_${pref}" class="border p-2 rounded-lg w-full" onchange="PD['${pref}']=this.value;this.style.outline=''"><option value="">— Elegir proveedor —</option>${provs.map(p=>`<option value="${esc(String(p.id))}">${esc(p.nombre)}</option>`).join('')}<option value="__luego">Decidir después (queda en Compras para aplicar)</option></select><div class="small text-slate-500" style="margin-top:4px">En Caja queda como venta y en Compras aparece "Aplicar a proveedor" ya con este proveedor indicado, para confirmarlo con la referencia.</div></div>`;
+ const sel=document.getElementById('pdSel_'+pref);if(sel&&PD[pref]&&[...sel.options].some(o=>o.value===PD[pref]))sel.value=PD[pref];
+}
+/* Devuelve '' si no hace falta, 'falta' si hay que elegir, o el id (número) del proveedor / null si eligió decidir después. */
+function pdValor(pref){if(!pdNecesita(pref))return '';if(!PD[pref])return 'falta';return PD[pref]==='__luego'?null:Number(PD[pref])}
+function pdReset(pref){PD[pref]='';const b=document.getElementById('pdBox_'+pref);if(b){b.innerHTML='';b.dataset.on=''}}
 document.addEventListener('input',e=>{if(['svCantidad','svPrecio','svPago'].includes(e.target?.id))pmResumen('sv')});
-document.addEventListener('change',e=>{if(e.target?.id==='vMedio')pmResumen('v');if(e.target?.id==='svMedio')pmResumen('sv')});
+document.addEventListener('change',e=>{if(e.target?.id==='vMedio'){pmResumen('v');pdRender('v')}if(e.target?.id==='svMedio'){pmResumen('sv');pdRender('sv')}});
 setTimeout(()=>pmRender('v'),0);
 
 /* Nº de serie: si se escribe uno, se destilda "no tiene"; si se tilda "no tiene", se limpia el campo. */
@@ -5754,6 +5782,7 @@ async function guardarVenta(){
  const aCuenta=!!document.getElementById('vACuenta')?.checked;
  let pagoInicial=aCuenta?sena:(sena>0?sena:total);
  let pagos=null;try{pagos=pmPagos('v',0,elMedio.value)}catch(e){return alert(e.message)}
+ const pd0=pdValor('v');if(pd0==='falta'){vMarcarFalta('pdSel_v');return alert('Elegí a qué proveedor le pagó el cliente. Si todavía no sabés, elegí "Decidir después".')}
  if(pagos)pagoInicial=redondear2(pagos.reduce((a,x)=>a+x.monto,0));
  const saldo=Math.max(0,redondear2(total-pagoInicial));
  const documento=vDocumento.value.trim();
@@ -5761,6 +5790,7 @@ async function guardarVenta(){
  const tipoVenta=tipoVentaActual();
  const v={fecha:fechaHoraLocal(document.getElementById('vFecha')?.value||null),tipoVenta,cliente:vCliente.value.trim()||'Consumidor final',telefono:vTelefono.value.trim(),cliente_documento:documento||null,marca:valorMarcaVenta()||null,modelo:valorModeloVenta()||null,producto:vProducto.value.trim()||'Venta general',total,costo,ganancia:total-costo,cantidad,medio:vMedio.value,notas:vNotas.value.trim(),nro_serie:vNroSerie.value.trim()||null,sena:pagoInicial<total?pagoInicial:0,pagado:pagoInicial<total?0:total,precio_cobrado:saldo};
  if(pagos)v.medio=pmMedioTxt(pagos);
+ if(pd0)v.proveedor_directo_id=pd0;
  if(saldo>0&&(v.cliente==='Consumidor final'||(!v.telefono&&!documento)))return alert('Para dejar saldo pendiente cargá el nombre del cliente y su WhatsApp o documento: la deuda tiene que quedar a nombre de alguien.');
  const btnV=document.getElementById('btnRegistrarVenta');if(btnV)btnV.disabled=true;
  try{
