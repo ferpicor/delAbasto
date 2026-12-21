@@ -1207,9 +1207,9 @@ html body .item-operativo .small{color:var(--acc-tx)}
    <div class="flex flex-wrap gap-2"><button onclick="abrirGestionConceptos()" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">⚙️ Conceptos</button><button onclick="cajaEtqAbrir()" title="Elegir qué tarjetas se ven y cómo se llaman" class="bg-slate-700 text-white px-3 py-2 rounded-lg text-sm">🏷️ Tarjetas</button><button onclick="abrirArqueo()" class="bg-slate-800 text-white px-4 py-2 rounded-lg">🧾 Arqueo de caja</button></div>
   </div>
   <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mt-4">
-   <div class="bg-green-200 p-3 rounded-lg"><span class="small">Entradas</span><div id="cEntradas" class="font-bold text-emerald-700">$0</div></div>
+   <div class="bg-green-200 p-3 rounded-lg"><span class="small">Entradas</span><div id="cEntradas" class="font-bold text-emerald-700">$0</div><div id="cEntradasDesc" class="small" style="color:#fbbf24"></div></div>
    <div class="bg-red-200 p-3 rounded-lg"><span class="small">Salidas</span><div id="cSalidas" class="font-bold text-rose-700">$0</div></div>
-   <div class="bg-blue-50 p-3 rounded-lg"><span class="small">Neto</span><div id="cNeto" class="font-bold text-blue-700">$0</div></div>
+   <div class="bg-blue-50 p-3 rounded-lg"><span class="small" title="Entradas, menos comisiones y retenciones de los cobros, menos salidas">Neto</span><div id="cNeto" class="font-bold text-blue-700">$0</div></div>
    <div class="bg-amber-50 p-3 rounded-lg"><span class="small">Efectivo</span><div id="cEfectivo" class="font-bold">$0</div></div>
    <div class="bg-violet-50 p-3 rounded-lg"><span class="small">Transferencias</span><div id="cTransfer" class="font-bold">$0</div></div>
    <div class="bg-cyan-50 p-3 rounded-lg"><span class="small">Taller</span><div id="cTaller" class="font-bold text-cyan-700">$0</div></div>
@@ -2378,8 +2378,8 @@ function facturaDeCaja(id){return (state.facturas||[]).find(f=>f.origenTipo==='c
 function renderCaja(){
  const q=(document.getElementById('fCaja')?.value||'').toLowerCase(),t=document.getElementById('ftCaja')?.value||'Todos';
  let a=(window.novaCajaFiltrar?novaCajaFiltrar(state.movimientos,q):state.movimientos).filter(m=>(t==='Todos'||m.tipo===t)&&((m.concepto+' '+m.descripcion+' '+m.medio+' '+(m.cuit||'')).toLowerCase().includes(q)));
- let en=0,sa=0,ef=0,tr=0,tall=0,vent=0,most=0;a.forEach(m=>{if(m.tipo==='Entrada')en+=m.monto;else sa+=m.monto;if(m.medio==='Efectivo')ef+=(m.tipo==='Entrada'?m.monto:-m.monto);if(finMedioTipo(m.medio)==='Transferencia')tr+=(m.tipo==='Entrada'?m.monto:-m.monto);if(m.tipo==='Entrada'&&m.concepto===CONCEPTO_TALLER)tall+=m.monto;if(m.tipo==='Entrada'&&m.concepto===CONCEPTO_BICIS)vent+=m.monto;if(m.tipo==='Entrada'&&m.concepto===CONCEPTO_MOSTRADOR)most+=m.monto});
- cEntradas.textContent=money(en);cSalidas.textContent=money(sa);cNeto.textContent=money(en-sa);cEfectivo.textContent=money(ef);cTransfer.textContent=money(tr);cTaller.textContent=money(tall);cVentas.textContent=money(vent);cMostrador.textContent=money(most);
+ let en=0,sa=0,ef=0,tr=0,tall=0,vent=0,most=0,dsc=0;a.forEach(m=>{if(m.tipo==='Entrada'){en+=m.monto;dsc+=(Number(m.comision)||0)+(Number(m.retencion)||0)}else sa+=m.monto;if(m.medio==='Efectivo')ef+=(m.tipo==='Entrada'?m.monto:-m.monto);if(finMedioTipo(m.medio)==='Transferencia')tr+=(m.tipo==='Entrada'?m.monto:-m.monto);if(m.tipo==='Entrada'&&m.concepto===CONCEPTO_TALLER)tall+=m.monto;if(m.tipo==='Entrada'&&m.concepto===CONCEPTO_BICIS)vent+=m.monto;if(m.tipo==='Entrada'&&m.concepto===CONCEPTO_MOSTRADOR)most+=m.monto});
+ dsc=redondear2(dsc);cEntradas.textContent=money(en);if(document.getElementById('cEntradasDesc'))cEntradasDesc.textContent=dsc>0?`− ${money(dsc)} de comisiones y retenciones · te llegan ${money(en-dsc)}`:'';cSalidas.textContent=money(sa);cNeto.textContent=money(en-dsc-sa);cEfectivo.textContent=money(ef);cTransfer.textContent=money(tr);cTaller.textContent=money(tall);cVentas.textContent=money(vent);cMostrador.textContent=money(most);
  tablaCaja.innerHTML=a.map(m=>{
   const f=facturaRelacionadaCaja(m);
   const estado=f?.cae?`<span class="text-emerald-700 font-semibold">✓ ${nombreCbte(f.tipo)} ${String(f.ptoVta||4).padStart(4,'0')}-${String(f.numero||'').padStart(8,'0')}</span>`:f?'<span class="text-amber-700 font-semibold">Pendiente</span>':(m.tipo==='Entrada'?'<span class="text-slate-400">Sin facturar</span>':'<span class="text-slate-300">—</span>');
