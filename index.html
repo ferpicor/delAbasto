@@ -2348,7 +2348,9 @@ function editarMov(i){
   ${vinc?`<div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">Este movimiento pertenece a ${m.origenTipo==='venta'?'una venta':'una OT'}. El tipo y el monto no se editan acá (desincronizarían el saldo): para corregirlo usá <b>Anular cobro</b> y volvé a cobrar.</div>`:''}
   <div><label class="small text-slate-500">Tipo</label><select id="emTipo" class="border p-2 rounded w-full" ${vinc?'disabled':''}><option ${m.tipo==='Entrada'?'selected':''}>Entrada</option><option ${m.tipo==='Salida'?'selected':''}>Salida</option></select></div>
   <div><label class="small text-slate-500">Concepto</label><select id="emConc" class="border p-2 rounded w-full">${opcionesConcepto}</select></div>
-  <div><label class="small text-slate-500">Medio de pago</label><select id="emMedio" class="border p-2 rounded w-full">${[...new Set([...((typeof FIN!=='undefined'&&FIN.medios&&FIN.medios.length)?finOpcionesMedio(m.tipo==='Salida'?'egr':'ing'):MEDIOS_PAGO),m.medio])].map(x=>`<option ${x===m.medio?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  <div><label class="small text-slate-500">Medio de pago</label><select id="emMedio" class="border p-2 rounded w-full" onchange="emPdRefrescar()" ${pdAplicado(m)?'disabled':''}>${[...new Set([...((typeof FIN!=='undefined'&&FIN.medios&&FIN.medios.length)?finOpcionesMedio(m.tipo==='Salida'?'egr':'ing'):MEDIOS_PAGO),m.medio])].map(x=>`<option ${x===m.medio?'selected':''}>${esc(x)}</option>`).join('')}</select>
+   ${pdAplicado(m)?'<div class="small text-amber-700 mt-1">Este cobro ya se aplicó a un proveedor: para cambiar el medio, primero deshacé esa aplicación en Compras.</div>':''}
+   <div id="emPdBox" data-venta="${m.origenTipo==='venta'?'1':''}" data-val="${esc(pdProvValorVenta((state.ventas||[]).find(x=>String(x.id)===String(m.origenId))))}"></div>
    <div class="small text-slate-500 mt-1">Al cambiar el medio se recalculan la cuenta, la comisión, el neto y la fecha de acreditación. ${vinc&&m.origenTipo==='venta'?'También se actualiza el medio que figura en la venta.':''}</div></div>
   <div><label class="small text-slate-500">Monto</label><input id="emMonto" type="number" min="0" class="border p-2 rounded w-full" value="${m.monto}" ${vinc?'disabled':''}></div>
   <div><label class="small text-slate-500">Detalle</label><textarea id="emDesc" class="border p-2 rounded w-full">${esc(m.descripcion)}</textarea></div>
@@ -2356,11 +2358,14 @@ function editarMov(i){
   <button onclick="guardarEdMov('${m.id}')" class="bg-blue-600 text-white px-4 py-2 rounded w-full font-semibold">💾 Guardar cambios</button>
  </div>`;
  abrirModal('Modificar movimiento',body);
+ emPdRefrescar();
 }
 async function guardarEdMov(i){
  const m=state.movimientos.find(x=>String(x.id)===String(i));if(!m)return;
  const cuit=(emCuit.value||'').replace(/\D/g,'');if(cuit&&cuit.length!==11)return alert('El CUIT debe tener 11 dígitos.');
  const payload={categoria:emConc.value,concepto:emConc.value,medio_pago:emMedio.value,descripcion:emDesc.value,cuit:cuit||null};
+ const vaAPD=m.origenTipo==='venta'&&payload.medio_pago===PD_MEDIO&&m.medio!==PD_MEDIO;
+ if(vaAPD&&!document.getElementById('emPdSel')?.value){vMarcarFalta('emPdSel');return alert('Elegí a qué proveedor le pagó el cliente (o "Decidir después").')}
  if(!movVinculado(m)){
   const monto=+emMonto.value||0;if(monto<=0)return alert('Monto inválido.');
   payload.tipo=emTipo.value;payload.monto=monto;
@@ -2375,6 +2380,12 @@ async function guardarEdMov(i){
     const otros=state.movimientos.filter(x=>x.tipo==='Entrada'&&x.origenTipo==='venta'&&String(x.origenId)===String(m.origenId)).map(x=>String(x.id)===String(m.id)?payload.medio_pago:x.medio);
     const txt=[...new Set(otros.filter(Boolean))].join(' + ');
     if(txt){await dbUpdate('ventas',m.origenId,{medio:txt});tablas.push('ventas')}
+   }catch(_){}
+   // "Pago directo a proveedor": se guarda a qué proveedor se le pagó (o se limpia si ya no es pago directo).
+   try{
+    const vta=(state.ventas||[]).find(x=>String(x.id)===String(m.origenId));
+    if(vaAPD){const pv=document.getElementById('emPdSel')?.value;await dbUpdate('ventas',m.origenId,{proveedor_directo_id:pv==='__luego'?null:Number(pv)});if(!tablas.includes('ventas'))tablas.push('ventas')}
+    else if(m.medio===PD_MEDIO&&payload.medio_pago!==PD_MEDIO&&vta&&vta.proveedorDirectoId){await dbUpdate('ventas',m.origenId,{proveedor_directo_id:null});if(!tablas.includes('ventas'))tablas.push('ventas')}
    }catch(_){}
   }
   cerrarModal();await cargarSupabase(true,tablas);
@@ -5794,6 +5805,26 @@ function pdRender(pref){
 }
 /* Devuelve '' si no hace falta, 'falta' si hay que elegir, o el id (número) del proveedor / null si eligió decidir después. */
 function pdValor(pref){if(!pdNecesita(pref))return '';if(!PD[pref])return 'falta';return PD[pref]==='__luego'?null:Number(PD[pref])}
+/* Cambiar el medio de un cobro ya cargado (Caja o Modificar venta): cobros aplicados a un proveedor no se tocan, y "pago directo" pide el proveedor. */
+function pdAplicado(m){return m.medio===PD_MEDIO&&!(typeof FIN2!=='undefined'&&FIN2.ok&&(FIN2.pend||[]).some(p=>String(p.id)===String(m.id)))}
+function pdOpcionesMedioIng(actual){const l=(typeof FIN!=='undefined'&&FIN.medios&&FIN.medios.length)?finOpcionesMedio('ing'):MEDIOS_PAGO;return [...new Set([...l,actual].filter(Boolean))]}
+function pdProvBoxHTML(idSel,valor){
+ const provs=(state.proveedores||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+ return `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,.08)"><label class="small" style="color:#38bdf8;font-weight:600">Proveedor que recibió el pago *</label><select id="${idSel}" class="border p-2 rounded-lg w-full"><option value="">— Elegir proveedor —</option>${provs.map(p=>`<option value="${esc(String(p.id))}" ${String(valor)===String(p.id)?'selected':''}>${esc(p.nombre)}</option>`).join('')}<option value="__luego" ${valor==='__luego'?'selected':''}>Decidir después (queda en Compras para aplicar)</option></select></div>`;
+}
+function pdProvValorVenta(v){return v&&v.proveedorDirectoId?String(v.proveedorDirectoId):(v&&v.medio&&String(v.medio).includes(PD_MEDIO)?'__luego':'')}
+function evPdRefrescar(){
+ const box=document.getElementById('evPdBox');if(!box)return;
+ const hay=[...document.querySelectorAll('[data-evcm]')].some(x=>x.value===PD_MEDIO);
+ if(!hay){box.innerHTML='';return}
+ if(!document.getElementById('evPdSel'))box.innerHTML=pdProvBoxHTML('evPdSel',box.dataset.val||'');
+}
+function emPdRefrescar(){
+ const box=document.getElementById('emPdBox');if(!box)return;
+ const hay=document.getElementById('emMedio')?.value===PD_MEDIO&&box.dataset.venta==='1';
+ if(!hay){box.innerHTML='';return}
+ if(!document.getElementById('emPdSel'))box.innerHTML=pdProvBoxHTML('emPdSel',box.dataset.val||'');
+}
 function pdReset(pref){PD[pref]='';const b=document.getElementById('pdBox_'+pref);if(b){b.innerHTML='';b.dataset.on=''}}
 document.addEventListener('input',e=>{if(['svCantidad','svPrecio','svPago'].includes(e.target?.id))pmResumen('sv')});
 document.addEventListener('change',e=>{if(e.target?.id==='vMedio'){pmResumen('v');pdRender('v')}if(e.target?.id==='svMedio'){pmResumen('sv');pdRender('sv')}});
@@ -5893,6 +5924,7 @@ async function confirmarVentaAArmar(id){
   alert('🚲 Enviada a Bicis a armar.');
  }catch(e){if(btn){btn.disabled=false;btn.textContent='🚲 Enviar a Bicis a armar'}alert('No se pudo enviar: '+e.message)}
 }
+function cobrosDeVenta(v){return (state.movimientos||[]).filter(m=>m.tipo==='Entrada'&&m.origenTipo==='venta'&&String(m.origenId)===String(v.id)).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)))}
 function editarVenta(i){
  const v=state.ventas.find(x=>String(x.id)===String(i));if(!v)return;
  const precioUnit=v.cantidad?((v.total||0)/v.cantidad):v.total;
@@ -5905,7 +5937,7 @@ function editarVenta(i){
    <div><label class="small text-slate-500">Seña</label><input id="evSena" type="number" min="0" class="border p-2 rounded w-full" value="${v.sena||0}" ${saldoVenta(v).historica?'disabled title="Venta histórica: se considera cobrada"':''} oninput="document.getElementById('evMedioBox').classList.toggle('hidden',Number(this.value||0)===${Number(v.sena)||0})"></div>
    <div><label class="small text-slate-500">Fecha de la venta</label><input id="evFecha" type="date" class="border p-2 rounded w-full" value="${esc(String(v.fecha||'').slice(0,10))}"></div>
   </div>
-  <div id="evMedioBox" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm"><b>Cambió la seña.</b> Se registrará en Caja un movimiento de ajuste por la diferencia.<div class="mt-2"><label class="small text-slate-500">Medio de pago del ajuste</label><select id="evMedioSena" class="border p-2 rounded w-full">${opcionesMedio(v.medio||'Efectivo')}</select></div></div>
+  <div id="evMedioBox" class="hidden bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm"><b>Cambió la seña.</b> Se registrará en Caja un movimiento de ajuste por la diferencia.<div class="mt-2"><label class="small text-slate-500">Medio de pago del ajuste</label><select id="evMedioSena" class="border p-2 rounded w-full">${pdOpcionesMedioIng(String(v.medio||'Efectivo').split(' + ')[0]).map(x=>`<option ${x===String(v.medio||'Efectivo').split(' + ')[0]?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Marca</label><input id="evMarca" class="border p-2 rounded w-full" value="${esc(v.marca||'')}"></div><div><label class="small text-slate-500">Modelo</label><input id="evModelo" class="border p-2 rounded w-full" value="${esc(v.modelo||'')}"></div></div>
   <div><label class="small text-slate-500">Producto / servicio</label><input id="evProducto" class="border p-2 rounded w-full" value="${esc(v.producto)}"></div>
   <div><label class="small text-slate-500">Número de serie</label><input id="evNroSerie" class="border p-2 rounded w-full" value="${esc(v.nroSerie||'')}"></div>
@@ -5914,7 +5946,11 @@ function editarVenta(i){
    <div><label class="small text-slate-500">Costo unitario</label><input id="evCosto" type="number" class="border p-2 rounded w-full" value="${costoUnit}"></div>
    <div><label class="small text-slate-500">Precio unitario</label><input id="evPrecio" type="number" class="border p-2 rounded w-full" value="${precioUnit}" ${facturaDeVenta(v.id)?.cae?'disabled title="Tiene factura autorizada: usá nota de crédito"':''}></div>
   </div>
-  <div><label class="small text-slate-500">Medio de pago (informativo)</label><select id="evMedio" class="border p-2 rounded w-full">${opcionesMedio(v.medio)}</select></div>
+  ${(()=>{
+   const cobros=cobrosDeVenta(v);
+   if(!cobros.length||!puede('editarCaja'))return `<div><label class="small text-slate-500">Medio de pago (informativo: esta venta no tiene cobros en Caja)</label><select id="evMedio" class="border p-2 rounded w-full">${pdOpcionesMedioIng(v.medio).map(x=>`<option ${x===v.medio?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`;
+   return `<div><label class="small text-slate-500">Medio de pago de los cobros</label>${cobros.map(m=>{const bloq=pdAplicado(m);return `<div class="mt-1"><div class="flex gap-2 items-center"><span class="small text-slate-500" style="min-width:120px">${esc(String(m.fecha||'').slice(0,10).split('-').reverse().join('/'))} · ${money(m.monto)}</span><select data-evcm="${m.id}" data-orig="${esc(m.medio)}" class="border p-2 rounded w-full" onchange="evPdRefrescar()" ${bloq?'disabled':''}>${pdOpcionesMedioIng(m.medio).map(x=>`<option ${x===m.medio?'selected':''}>${esc(x)}</option>`).join('')}</select></div>${bloq?'<div class="small text-amber-700">Este cobro ya se aplicó a un proveedor: para cambiarlo, primero deshacé esa aplicación en Compras.</div>':''}</div>`}).join('')}<div class="small text-slate-500 mt-1">Si cambiás el medio, se corrige también Caja (cuenta, comisión, neto y acreditación). La factura no se toca: no lleva el medio de pago.</div><div id="evPdBox" data-val="${esc(pdProvValorVenta(v))}"></div></div>`;
+  })()}
   <div><label class="small text-slate-500">Notas</label><textarea id="evNotas" class="border p-2 rounded w-full" rows="2">${esc(v.notas)}</textarea></div>
   ${(()=>{const mods=(state.modelosArmado||[]).filter(m=>m.activo).sort((a,b)=>a.nombre.localeCompare(b.nombre));const ya=(state.armados||[]).some(a=>!a.entregado&&String(a.cliente||'').trim().toLowerCase()===String(v.cliente||'').trim().toLowerCase());
    return `<div class="border rounded-lg p-3 bg-cyan-50"><label class="flex items-center gap-2 font-semibold"><input id="evCrearArmado" type="checkbox" ${mods.length?'':'disabled'} onchange="document.getElementById('evArmadoModelo').disabled=!this.checked"> 🚲 Agregar a "Bicis a armar"</label><select id="evArmadoModelo" disabled class="border p-2 rounded-lg w-full mt-2"><option value="">— Elegir modelo —</option>${mods.map(m=>`<option value="${m.id}">${esc(m.nombre)}</option>`).join('')}</select><p class="small text-slate-500 mt-1">${mods.length?'Se crea con la fecha de esta venta y el cliente de la venta.':'Primero cargá un modelo en Bicis a armar → ⚙️ Modelos.'}${ya?' <b class="text-amber-700">Ojo: este cliente ya tiene una bici a armar pendiente.</b>':''}</p></div>`})()}
@@ -5922,6 +5958,7 @@ function editarVenta(i){
   <p class="small text-amber-700">Importante: si esta venta ya tiene cobros, no reduzcas el total por debajo de lo ya pagado. Los nuevos cobros quedan vinculados automáticamente con Caja.</p>
  </div>`;
  abrirModal('✏️ Modificar venta', body);
+ evPdRefrescar();
 }
 async function guardarEdVenta(i){
  const cantidad=Math.max(1,+document.getElementById('evCantidad').value||1);
@@ -5942,13 +5979,25 @@ async function guardarEdVenta(i){
   producto:document.getElementById('evProducto').value.trim()||'Venta general',
   nro_serie:document.getElementById('evNroSerie').value.trim()||null,
   cantidad, total, costo, ganancia:redondear2(total-costo),
-  medio:document.getElementById('evMedio').value,
   notas:document.getElementById('evNotas').value.trim()
  };
+ // Medio: si la venta tiene cobros en Caja, se corrigen ahí y la venta queda con el mismo medio que sus cobros.
+ const selCobros=[...document.querySelectorAll('[data-evcm]')];
+ const cambiosMedio=selCobros.filter(x=>!x.disabled&&x.value!==x.dataset.orig).map(x=>({id:x.dataset.evcm,medio:x.value}));
+ const hayPD=selCobros.some(x=>x.value===PD_MEDIO);
+ if(selCobros.length){
+  payload.medio=[...new Set(selCobros.map(x=>x.value).filter(Boolean))].join(' + ');
+  if(hayPD){
+   const pv=document.getElementById('evPdSel')?.value;
+   if(!pv){vMarcarFalta('evPdSel');return alert('Elegí a qué proveedor le pagó el cliente (o "Decidir después").')}
+   payload.proveedor_directo_id=pv==='__luego'?null:Number(pv);
+  }else if(original.proveedorDirectoId)payload.proveedor_directo_id=null;
+ }else payload.medio=document.getElementById('evMedio')?.value||original.medio||'';
  const nuevaFecha=document.getElementById('evFecha')?.value||'';
  if(nuevaFecha&&nuevaFecha!==String(original.fecha||'').slice(0,10))payload.fecha=fechaHoraLocal(nuevaFecha);
  if(!s.historica&&Math.abs(total-(Number(original.total)||0))>0.001)payload.precio_cobrado=Math.max(0,redondear2(total-nuevaSena-pagado));
  try{
+  for(const c of cambiosMedio)await dbUpdate('caja',c.id,{medio_pago:c.medio});
   await dbUpdate('ventas',i,payload);
   // v7: la seña se ajusta por función del servidor: deja el movimiento de diferencia en Caja.
   if(!s.historica&&Math.abs(nuevaSena-(Number(original.sena)||0))>0.001){
