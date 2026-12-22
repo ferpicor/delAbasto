@@ -1199,7 +1199,6 @@ html body .item-operativo .small{color:var(--acc-tx)}
 </section>
 
 <section id="caja" class="hidden space-y-5">
- <div class="finp-banner space-y-3" style="display:none"></div>
  <div id="finPanel"></div>
  <div class="card p-5">
   <div class="flex flex-col md:flex-row justify-between gap-3 items-start md:items-center">
@@ -4178,7 +4177,7 @@ async function finpCargar(){
   FIN2.ok=false;FIN2.cargado=false;
   FIN2.error=/does not exist|Could not find the table|42P01|PGRST205|schema cache/i.test(msg)?'Falta correr migracion_finanzas_f2.sql en Supabase.':msg;
  }
- try{if(typeof tabActual!=='undefined'&&(tabActual==='compras'||tabActual==='caja')){if(tabActual==='compras')renderCompras();finpBanners()}}catch(_){}
+ try{if(typeof tabActual!=='undefined'&&(tabActual==='compras'||tabActual==='caja')){if(tabActual==='compras')renderCompras();finpBanners()}if(typeof tabActual!=='undefined'&&tabActual==='dashboard')dashboard()}catch(_){}
  try{finpCompraUI()}catch(_){}
 }
 function finpPagadoDe(pagoId){return FIN2.imps.filter(x=>String(x.pagoId)===String(pagoId)).reduce((a,x)=>a+x.monto,0)}
@@ -4191,6 +4190,18 @@ function finpChipCompra0(c){
  return x.estado==='parcial'?`<span class="fp-chip fp-warn">debés ${money(x.saldo)}${dias}</span>`:`<span class="fp-chip fp-bad">pendiente ${money(x.saldo)}${dias}</span>`;
 }
 /* ---- avisos arriba de Compras y de Caja ---- */
+/* Alertas del Inicio (solo dueño): lo que pide una acción. El detalle y los botones están en Compras. */
+function finpAlertasInicio(){
+ const out=[];if(!FIN2.ok||!finpDueno())return out;
+ const ir=`<button type="button" onclick="tab('compras')" class="underline" style="color:#38bdf8;margin-left:6px">Ir a Compras</button>`;
+ if(FIN2.pend.length){const t=FIN2.pend.reduce((a,x)=>a+x.monto,0);out.push(`<div class="bg-amber-50 p-2 rounded">🏷️ <b>${FIN2.pend.length}</b> cobro(s) pagado(s) directo a un proveedor sin aplicar · ${money(t)}.${ir}</div>`)}
+ try{
+  const pend=(state.compras||[]).filter(c=>!c.legacy&&FIN2.compras[String(c.id)]&&FIN2.compras[String(c.id)].saldo>0.004&&c.vencimiento);
+  const con=pend.map(c=>({d:factDiasHasta(c.vencimiento),s:FIN2.compras[String(c.id)].saldo})).filter(x=>x.d<=7);
+  if(con.length){const v=con.filter(x=>x.d<0);out.push(`<div class="${v.length?'bg-rose-50':'bg-amber-50'} p-2 rounded">📅 Facturas a pagar: ${v.length?`<b>${v.length}</b> vencida(s)`:''}${v.length&&con.length>v.length?' y ':''}${con.length>v.length?`<b>${con.length-v.length}</b> por vencer esta semana`:''} · ${money(con.reduce((a,x)=>a+x.s,0))}.${ir}</div>`)}
+ }catch(_){}
+ return out;
+}
 function finpBanners(){
  const hosts=document.querySelectorAll('.finp-banner');if(!hosts.length)return;
  let h='';
@@ -9819,6 +9830,7 @@ function dashboard(){
  {if(puede('admin')){const dd=bkDiasSinCopia();if(dd===null||dd>=7)al.push(`<div class="bg-rose-50 p-2 rounded">💾 ${dd===null?'Todavía no hiciste una <b>copia de seguridad</b> en esta computadora.':'Hace <b>'+dd+' días</b> que no hacés una copia de seguridad.'} <button onclick="tab('configuracion')" class="text-blue-600 font-semibold">Hacerla ahora</button></div>`)}}
  {if(puede('gastos')&&typeof gastosUrgentes==='function'){const gu=gastosUrgentes();
   if(gu.length)al.push(`<div class="bg-amber-50 p-2 rounded">📅 <b>${gu.length}</b> gasto(s) para atender:<div class="mt-1 space-y-1">${gu.slice(0,5).map(x=>`<div class="flex justify-between gap-2"><span>${esc(x.g.nombre)} · ${esc(x.txt)}</span><button onclick="tab('gastos')" class="text-blue-600 font-semibold shrink-0">Ver</button></div>`).join('')}</div></div>`)}}
+ try{finpAlertasInicio().forEach(x=>al.push(x))}catch(_){}
  const ultCierre=state.arqueos.find(a=>a.tipo!=='apertura');
  if(ultCierre&&Math.abs(ultCierre.diferencia)>=0.01)al.push(`<div class="bg-rose-50 p-2 rounded">💰 Último arqueo con diferencia de ${money(ultCierre.diferencia)}.</div>`);
  if(puede('caja')&&!state.arqueos.some(a=>a.tipo==='apertura'&&isoDate(a.fecha)===hoyK))al.push(`<div class="bg-slate-50 p-2 rounded">🧾 Todavía no se hizo la apertura de caja de hoy. <button onclick="tab('caja');abrirArqueo()" class="text-blue-600 font-semibold">Abrir caja</button></div>`);
