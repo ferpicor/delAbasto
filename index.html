@@ -1578,7 +1578,7 @@ body.modo-buscador nav .tab:not(#t-catalogoProveedores),body.modo-buscador #ppIm
   <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
    <div><h2 class="text-xl font-bold">📅 Gastos y vencimientos</h2><p class="text-sm text-slate-500">Alquiler, tarjetas, sueldos, impuestos y servicios. Solo visible para el Dueño.</p></div>
    <div class="flex flex-wrap gap-2 items-center">
-    <div class="flex gap-1" id="gastosModoBtns"><button type="button" class="small oper-link" data-m="gastos" onclick="gastosModo('gastos')">💸 Gastos</button><button type="button" class="small oper-link" data-m="cheques" onclick="gastosModo('cheques')">🧾 Cheques</button><button type="button" class="small oper-link" data-m="fijos" onclick="gastosModo('fijos')">📌 Fijos</button><button type="button" class="small oper-link" data-m="personales" onclick="gastosModo('personales')">👤 Personales</button></div>
+    <div class="flex gap-1" id="gastosModoBtns"><button type="button" class="small oper-link" data-m="gastos" onclick="gastosModo('gastos')">💸 Gastos</button><button type="button" class="small oper-link" data-m="cheques" onclick="gastosModo('cheques')">🧾 Cheques</button><button type="button" class="small oper-link" data-m="fijos" onclick="gastosModo('fijos')">📌 Fijos</button><button type="button" class="small oper-link" data-m="personales" onclick="gastosModo('personales')">👤 Personales</button><button type="button" class="small oper-link" data-m="sueldos" onclick="gastosModo('sueldos')">👥 Personal</button></div>
     <div class="flex gap-1" id="gastosVistaBtns"><button type="button" class="small oper-link" data-v="lista" onclick="gastosVista('lista')">☰ Lista</button><button type="button" class="small oper-link" data-v="cal" onclick="gastosVista('cal')">📅 Calendario</button></div>
     <button id="gastosMailBtn" onclick="pagosMailAbrir()" class="bg-slate-700 px-3 py-2 rounded-lg text-sm" title="Aviso por email de pagos próximos a vencer">📧 Avisos</button>
     <button id="gastosNuevoBtn" onclick="gastosNuevo()" class="bg-blue-600 px-3 py-2 rounded-lg text-sm">➕ Nuevo gasto</button>
@@ -2010,7 +2010,7 @@ async function dbDelete(tabla,id){
  // v7: la función del servidor valida la tabla contra una lista blanca, controla el rol
  // y borra en cascada los movimientos de Caja vinculados (venta/OT/compra).
  // armados, modelos_armado y las tablas del módulo Gastos no están en la lista blanca de la función del servidor: borrado directo (RLS: authenticated).
- if(['armados','modelos_armado','gastos','cheques','gastos_fijos','personas','gastos_personales'].includes(tabla)){const {error}=await supabaseClient.from(tabla).delete().eq('id',id);if(error)throw error;return {ok:true}}
+ if(['armados','modelos_armado','gastos','cheques','gastos_fijos','personas','gastos_personales','empleados'].includes(tabla)){const {error}=await supabaseClient.from(tabla).delete().eq('id',id);if(error)throw error;return {ok:true}}
  return rpc('crm_delete_record_v6',{p_table:tabla,p_id:String(id)});
 }
 
@@ -2340,6 +2340,7 @@ function movVinculado(m){return m&&(m.origenTipo==='venta'||m.origenTipo==='tall
 function editarMov(i){
  const m=state.movimientos.find(x=>String(x.id)===String(i));if(!m)return;
  if(!puede('editarCaja'))return alert('Tu usuario no puede modificar movimientos de Caja.');
+ if(m.origenTipo==='sueldo'){cerrarModal();return sueldoIr(m.origenId)}
  const vinc=movVinculado(m);
  const conceptos=[...new Set([m.concepto,...CONCEPTOS_SISTEMA,...state.conceptos.map(x=>x.nombre)].filter(Boolean))];
  const opcionesConcepto=conceptos.map(x=>`<option value="${esc(x)}" ${x===m.concepto?'selected':''}>${esc(x)}</option>`).join('');
@@ -2406,12 +2407,12 @@ function renderCaja(){
   const f=facturaRelacionadaCaja(m);
   const estado=f?.cae?`<span class="text-emerald-700 font-semibold">✓ ${nombreCbte(f.tipo)} ${String(f.ptoVta||4).padStart(4,'0')}-${String(f.numero||'').padStart(8,'0')}</span>`:f?'<span class="text-amber-700 font-semibold">Pendiente</span>':(m.tipo==='Entrada'?'<span class="text-slate-400">Sin facturar</span>':'<span class="text-slate-300">—</span>');
   const vinc=movVinculado(m);
-  const btnEditar=(puede('editarCaja')?`<button onclick="editarMov('${m.id}')" class="bg-blue-600 text-white btn-ic" title="Modificar">✏️</button>`:'')+`<button onclick="imprimirFichaCaja('${m.id}')" class="bg-slate-800 text-white btn-ic" title="Imprimir ficha">🖨️</button>`;
+  const btnEditar=(puede('editarCaja')&&m.origenTipo!=='sueldo'?`<button onclick="editarMov('${m.id}')" class="bg-blue-600 text-white btn-ic" title="Modificar">✏️</button>`:'')+`<button onclick="imprimirFichaCaja('${m.id}')" class="bg-slate-800 text-white btn-ic" title="Imprimir ficha">🖨️</button>`;
   const btnFact=(m.tipo==='Entrada'&&puede('emitir'))?`<button onclick="facturarMovimientoCaja('${m.id}')" class="${f?'bg-slate-700':'bg-violet-700'} text-white btn-ic" title="${f?.cae?'Factura emitida':f?'Factura pendiente':'Facturar'}">${f?.cae?'✅':f?'🕓':'🧾'}</button>`:'';
-  const btnBorrar=vinc
+  const btnBorrar=m.origenTipo==='sueldo'?(puede('gastos')?`<button onclick="sueldoIr('${m.origenId}')" class="bg-slate-700 text-white btn-ic" title="Se corrige o anula desde Gastos → Personal">👥</button>`:''):vinc
    ?(puede('anular')&&m.origenRol?`<button onclick="anularMovimiento('${m.id}')" class="bg-rose-50 text-rose-700 btn-ic" title="Anular cobro y devolver el saldo al origen">↩️</button>`:'')
    :`<button type="button" data-delete-table="caja" data-delete-id="${m.id}" class="bg-rose-50 text-rose-700 btn-ic delete-btn" title="Eliminar">🗑️</button>`;
-  const origen=vinc?`<br><span class="small text-slate-500">${m.origenTipo==='venta'?'🛒 Venta':'🔧 OT'}${m.origenRol==='sena'?' · seña':m.origenRol==='ajuste_sena'?' · ajuste de seña':m.origenRol==='cobro'?' · cobro':''}</span>`:'';
+  const origen=m.origenTipo==='sueldo'?'<br><span class="small text-slate-500">👥 Pago al personal</span>':vinc?`<br><span class="small text-slate-500">${m.origenTipo==='venta'?'🛒 Venta':'🔧 OT'}${m.origenRol==='sena'?' · seña':m.origenRol==='ajuste_sena'?' · ajuste de seña':m.origenRol==='cobro'?' · cobro':''}</span>`:'';
   return `<tr class="border-b"><td class="p-2 small">${fecha(m.fecha)}</td><td class="p-2 ${m.tipo==='Entrada'?'text-emerald-600':'text-rose-600'} font-semibold">${esc(m.tipo)}</td><td class="p-2">${esc(m.concepto)}</td><td class="p-2">${esc(m.medio)}${finCeldaCuenta(m)}</td><td class="p-2">${esc(m.descripcion)}${m.cuit?`<br><span class="small font-mono text-slate-500">CUIT: ${esc(m.cuit)}</span>`:""}${origen}</td><td class="p-2 font-bold">${money(m.monto)}</td><td class="p-2 small">${estado}</td><td class="p-2 acc-cell">${btnEditar}${btnFact}${btnBorrar}</td></tr>`}).join('')||'<tr><td colspan="8" class="p-4 text-center">Sin movimientos en este período.</td></tr>';
  try{finRender()}catch(e){console.error(e)}
  window.novaCajaBar&&novaCajaBar()
@@ -9021,15 +9022,16 @@ function gastosKpis(){
 }
 let GASTOS_MODO='gastos';
 function gastosModo(m){GASTOS_MODO=m;gastosRender()}
-function gastosNuevo(){({cheques:()=>chequeEditar(),fijos:()=>fijoEditar(),personales:()=>personalGastoEditar()}[GASTOS_MODO]||(()=>gastoEditar()))()}
+function gastosNuevo(){({cheques:()=>chequeEditar(),fijos:()=>fijoEditar(),personales:()=>personalGastoEditar(),sueldos:()=>sueldoPagarModal()}[GASTOS_MODO]||(()=>gastoEditar()))()}
 function gastosRender(){
  const cuerpo=document.getElementById('gastosCuerpo');if(!cuerpo)return;
  document.querySelectorAll('#gastosModoBtns button').forEach(b=>b.classList.toggle('on',b.dataset.m===GASTOS_MODO));
  document.getElementById('gastosFiltros')?.classList.toggle('hidden',GASTOS_MODO!=='gastos');
- document.getElementById('gastosVistaBtns')?.classList.toggle('hidden',GASTOS_MODO==='fijos'||GASTOS_MODO==='personales');
- const nb=document.getElementById('gastosNuevoBtn');if(nb)nb.textContent={cheques:'➕ Nuevo cheque',fijos:'➕ Nuevo fijo',personales:'➕ Gasto personal'}[GASTOS_MODO]||'➕ Nuevo gasto';
+ document.getElementById('gastosVistaBtns')?.classList.toggle('hidden',GASTOS_MODO==='fijos'||GASTOS_MODO==='personales'||GASTOS_MODO==='sueldos');
+ const nb=document.getElementById('gastosNuevoBtn');if(nb)nb.textContent={cheques:'➕ Nuevo cheque',fijos:'➕ Nuevo fijo',personales:'➕ Gasto personal',sueldos:'💵 Pagar jornales'}[GASTOS_MODO]||'➕ Nuevo gasto';
  if(GASTOS_MODO==='fijos'){fijosRender();return}
  if(GASTOS_MODO==='personales'){personalesRender();return}
+ if(GASTOS_MODO==='sueldos'){sueldosRender();return}
  if(GASTOS_MODO==='cheques'){document.querySelectorAll('#gastosVistaBtns button').forEach(b=>b.classList.toggle('on',b.dataset.v===GASTOS_VISTA));chequesRender();return}
  const ft=document.getElementById('gastosFiltroTipo');if(ft&&ft.options.length<=1){GASTO_TIPOS.forEach(([t])=>ft.add(new Option(t,t)))}
  document.querySelectorAll('#gastosVistaBtns button').forEach(b=>b.classList.toggle('on',b.dataset.v===GASTOS_VISTA));
@@ -9292,7 +9294,7 @@ const EXTRA_ERR={};let PERS_MES=null,PERS_SEL='todas';
 async function gastosCargarExtra(){
  if(typeof puede!=='function'||!puede('gastos')||typeof supabaseClient==='undefined')return;
  const L=async(t,k,o)=>{try{const {data,error}=await supabaseClient.from(t).select('*').order(o,{ascending:true}).limit(5000);if(error)throw error;state[k]=data||[];EXTRA_ERR[t]=''}catch(e){EXTRA_ERR[t]=String(e.message||e);state[k]=state[k]||[]}};
- await Promise.all([L('gastos_fijos','fijos','created_at'),L('personas','personas','created_at'),L('gastos_personales','gpers','fecha')]);
+ await Promise.all([L('gastos_fijos','fijos','created_at'),L('personas','personas','created_at'),L('gastos_personales','gpers','fecha'),L('empleados','empleados','created_at'),L('empleados_pagos','empPagos','fecha')]);
 }
 function extraAviso(tablas,sql){
  const av=document.getElementById('gastosAviso');if(!av)return;
@@ -9454,8 +9456,109 @@ async function retiroCajaOk(){
   cerrarModal();await gastosCargarExtra();gastosRender();try{await cargarSupabase(true,['caja'])}catch(_){}
  }catch(e){alert('No se pudo registrar el retiro: '+e.message)}
 }
+/* ───────── Personal: jornales por persona (solo Dueño). Cada pago sale de Caja ───────── */
+let SUE_MES=null,SUE_SEL='todas';
+function sueNombre(id){return ((state.empleados||[]).find(e=>String(e.id)===String(id))||{}).nombre||'—'}
+function sueMes(d){const b=SUE_MES||new Date();SUE_MES=new Date(b.getFullYear(),b.getMonth()+d,1);gastosRender()}
+function sueSel(v){SUE_SEL=v;gastosRender()}
+function sueDiaTxt(f){const s=String(f||'').slice(0,10).split('-');return s.length===3?`${s[2]}/${s[1]}/${s[0].slice(2)}`:'—'}
+function sueMedios(sel){
+ let l=(typeof FIN!=='undefined'&&FIN.medios&&FIN.medios.length)?finOpcionesMedio('egr'):['Efectivo','Transferencia'];
+ if(sel&&!l.includes(sel))l=l.concat([sel]);
+ return l.map(x=>`<option ${x===sel?'selected':''}>${esc(x)}</option>`).join('');
+}
+function sueldosRender(){
+ extraAviso(['empleados','empleados_pagos'],'migracion_personal.sql');
+ const base=SUE_MES||(SUE_MES=new Date(new Date().getFullYear(),new Date().getMonth(),1)),mm=gISO(base).slice(0,7),hoy=fechaLocalHoy();
+ const emps=state.empleados||[],pagos=state.empPagos||[],suma=l=>l.reduce((a,p)=>a+(Number(p.monto)||0),0);
+ const delMes=pagos.filter(p=>String(p.fecha).slice(0,7)===mm);
+ const lista=delMes.filter(p=>SUE_SEL==='todas'||String(p.empleado_id)===String(SUE_SEL)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||(Number(b.id)-Number(a.id)));
+ const mesTxt=base.toLocaleDateString('es-AR',{month:'long',year:'numeric'}),mesCap=mesTxt.charAt(0).toUpperCase()+mesTxt.slice(1);
+ const k=(t,v,s)=>`<div class="card p-4"><div class="small">${t}</div><div class="text-2xl font-bold">${v}</div><div class="small">${s}</div></div>`;
+ const hoyPag=pagos.filter(p=>String(p.fecha).slice(0,10)===hoy),qty=new Set(delMes.map(p=>String(p.empleado_id))).size,dias=delMes.reduce((a,p)=>a+(Number(p.dias)||0),0);
+ document.getElementById('gastosKpis').innerHTML=k('💵 Pagado hoy',money(suma(hoyPag)),`${hoyPag.length} pago${hoyPag.length===1?'':'s'}`)+k('📆 Pagado en '+mesCap,money(suma(delMes)),`${delMes.length} pago${delMes.length===1?'':'s'}`)+k('👥 Personas que cobraron',qty,'en el mes')+k('🗓️ Días pagados',dias%1?dias.toFixed(1):dias,dias>0?`promedio ${money(suma(delMes.filter(p=>Number(p.dias)>0))/dias)} por día`:'cargá los días al pagar');
+ const activos=emps.filter(e=>e.activo!==false||delMes.some(p=>String(p.empleado_id)===String(e.id)));
+ const chips=`<button type="button" class="small oper-link ${SUE_SEL==='todas'?'on':''}" onclick="sueSel('todas')">Todas</button>`+activos.map(e=>`<button type="button" class="small oper-link ${String(SUE_SEL)===String(e.id)?'on':''}" onclick="sueSel('${e.id}')">👤 ${esc(e.nombre)}</button>`).join('');
+ const tarj=activos.map(e=>{const pp=delMes.filter(p=>String(p.empleado_id)===String(e.id)),t=suma(pp),d=pp.reduce((a,p)=>a+(Number(p.dias)||0),0);return `<div class="card p-4"><div class="small">👤 ${esc(e.nombre)}${e.rol?' · '+esc(e.rol):''}${e.activo===false?' (inactiva)':''}</div><div class="text-2xl font-bold">${money(t)}</div><div class="small">${pp.length} pago${pp.length===1?'':'s'}${d>0?` · ${d%1?d.toFixed(1):d} día${d===1?'':'s'}`:''}</div></div>`}).join('');
+ const fila=p=>`<div class="item-operativo border rounded-lg p-3"><div class="flex justify-between gap-3 items-center flex-wrap"><div class="flex-1" style="min-width:200px"><b>👤 ${esc(sueNombre(p.empleado_id))}</b> <span class="pend-chip">${sueDiaTxt(p.fecha)}</span> <span class="pend-chip">${esc(p.medio||'')}</span>${Number(p.dias)>0?` <span class="pend-chip">${Number(p.dias)} día${Number(p.dias)===1?'':'s'}</span>`:''}${Number(p.horas)>0?` <span class="pend-chip">${Number(p.horas)} hs</span>`:''}<div class="small mt-1">${esc(p.detalle||'Sin detalle')}</div></div><div class="flex items-center gap-2"><b class="text-lg">${money(p.monto)}</b><button type="button" onclick="sueldoEditar('${p.id}')" class="bg-blue-600 text-white btn-ic" title="Corregir">✏️</button><button type="button" onclick="sueldoAnular('${p.id}')" class="bg-rose-50 text-rose-700 btn-ic" title="Anular pago">↩️</button></div></div></div>`;
+ document.getElementById('gastosCuerpo').innerHTML=`<div class="card p-4 flex flex-wrap gap-2 items-center justify-between"><div class="flex flex-wrap gap-2 items-center"><button type="button" class="small oper-link" onclick="sueMes(-1)">‹</button><b>${mesCap}</b><button type="button" class="small oper-link" onclick="sueMes(1)">›</button></div><div class="flex flex-wrap gap-1 items-center">${chips}<button type="button" class="small oper-link" onclick="sueldoAdmin()">⚙ Administrar personal</button></div></div>`
+  +(!emps.length?`<div class="card p-5 text-sm">Primero agregá a las personas que cobran: tocá <b>⚙ Administrar personal</b>.</div>`:`<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${tarj}</div>`)
+  +`<div class="card p-4 space-y-2"><h3 class="font-semibold">Pagos de ${mesCap} <span class="small">(${lista.length} · ${money(suma(lista))})</span></h3>${lista.length?lista.map(fila).join(''):'<div class="text-slate-400 text-sm">No hay pagos en este mes.</div>'}</div>`;
+}
+function sueldoAdmin(){
+ const l=(state.empleados||[]).map(e=>`<div class="item-operativo border rounded-lg p-3 flex flex-wrap gap-2 items-center justify-between"><div class="flex-1" style="min-width:140px"><b>👤 ${esc(e.nombre)}</b>${e.activo===false?' <span class="pend-chip">inactiva</span>':''}<div class="small">${esc(e.rol||'')}</div></div><button type="button" onclick="sueldoPersonaEditar('${e.id}')" class="bg-blue-600 text-white btn-ic" title="Editar">✏️</button></div>`).join('');
+ abrirModal('⚙ Personal',`<div class="space-y-3">${l||'<div class="small">Todavía no hay personas.</div>'}<button onclick="sueldoPersonaEditar()" class="bg-blue-600 px-4 py-2 rounded w-full font-semibold">➕ Agregar persona</button></div>`);
+}
+function sueldoPersonaEditar(id){
+ const e=id?(state.empleados||[]).find(x=>String(x.id)===String(id)):null;
+ abrirModal(e?'✏️ Editar persona':'➕ Nueva persona',`<div class="space-y-3"><div><label class="small">Nombre</label><input id="seNombre" class="border p-2 rounded w-full" value="${esc(e?.nombre||'')}"></div>
+  <div><label class="small">Rol (opcional)</label><input id="seRol" class="border p-2 rounded w-full" value="${esc(e?.rol||'')}" placeholder="Ej: ayudante, taller, mostrador"></div>
+  <div><label class="small">Notas (opcional)</label><textarea id="seNotas" rows="2" class="border p-2 rounded w-full">${esc(e?.notas||'')}</textarea></div>
+  ${e?`<label class="flex items-center gap-2 text-sm"><input id="seActivo" type="checkbox" ${e.activo!==false?'checked':''}> Activa (aparece al pagar)</label>`:''}
+  <div class="grid grid-cols-${e?2:1} gap-2"><button onclick="sueldoPersonaGuardar('${e?e.id:''}')" class="bg-blue-600 px-4 py-2 rounded font-semibold">Guardar</button>${e?`<button onclick="sueldoPersonaEliminar('${e.id}')" class="bg-rose-700 px-4 py-2 rounded font-semibold">🗑️ Eliminar</button>`:''}</div></div>`);
+}
+async function sueldoPersonaGuardar(id){
+ const nombre=document.getElementById('seNombre').value.trim();if(!nombre)return alert('Poné un nombre.');
+ if((state.empleados||[]).some(x=>String(x.id)!==String(id)&&normTxt(x.nombre)===normTxt(nombre)))return alert('Ya hay una persona con ese nombre.');
+ const o={nombre,rol:document.getElementById('seRol').value.trim()||null,notas:document.getElementById('seNotas').value.trim()||null};
+ if(id)o.activo=document.getElementById('seActivo').checked;
+ try{if(id)await dbUpdate('empleados',id,o);else await dbInsert('empleados',o);await gastosCargarExtra();sueldoAdmin();gastosRender()}catch(e){alert('No se pudo guardar: '+e.message)}
+}
+async function sueldoPersonaEliminar(id){
+ if((state.empPagos||[]).some(p=>String(p.empleado_id)===String(id)))return alert('Esta persona tiene pagos cargados, no se puede eliminar. Desmarcá "Activa" para ocultarla.');
+ if(!confirm('¿Eliminar esta persona?'))return;
+ try{await dbDelete('empleados',id);await gastosCargarExtra();sueldoAdmin();gastosRender()}catch(e){alert('No se pudo eliminar: '+e.message)}
+}
+function sueldoUltimo(id){const l=(state.empPagos||[]).filter(p=>String(p.empleado_id)===String(id)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||(Number(b.id)-Number(a.id)));return l[0]||null}
+function sueldoPagarModal(){
+ const act=(state.empleados||[]).filter(e=>e.activo!==false);
+ if(!act.length)return sueldoAdmin();
+ const filas=act.map(e=>{const u=sueldoUltimo(e.id);return `<div class="border rounded-lg p-2 space-y-1" data-emp="${e.id}"><div class="flex justify-between items-center"><b>👤 ${esc(e.nombre)}</b>${u?`<span class="small">último: ${money(u.monto)}</span>`:''}</div>
+  <div class="grid grid-cols-3 gap-2"><div><label class="small">Monto</label><input data-f="monto" inputmode="decimal" class="border p-2 rounded w-full" placeholder="$ (vacío = no cobró)"></div><div><label class="small">Días</label><input data-f="dias" inputmode="decimal" class="border p-2 rounded w-full" value="1"></div><div><label class="small">Horas</label><input data-f="horas" inputmode="decimal" class="border p-2 rounded w-full" placeholder="opcional"></div></div>
+  <input data-f="detalle" class="border p-2 rounded w-full" placeholder="Trabajo del día (opcional)"></div>`}).join('');
+ abrirModal('💵 Pagar jornales',`<div class="space-y-3"><div class="grid grid-cols-2 gap-2"><div><label class="small">Fecha</label><input id="spFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div><div><label class="small">Se paga desde</label><select id="spMedio" class="border p-2 rounded w-full">${sueMedios('Efectivo')}</select></div></div>
+  <p class="small">Completá solo a quienes cobran hoy. Cada pago queda como una salida de Caja (concepto Sueldos).</p>${filas}
+  <button onclick="sueldoPagarOk()" class="bg-emerald-700 px-4 py-2 rounded w-full font-semibold">Registrar pagos</button></div>`);
+}
+async function sueldoPagarOk(){
+ const fechaP=document.getElementById('spFecha').value||fechaLocalHoy(),medio=document.getElementById('spMedio').value,pagos=[];
+ for(const d of document.querySelectorAll('#modalBody [data-emp]')){
+  if(pagos.some(p=>String(p.empleado_id)===String(d.dataset.emp)))continue;
+  const g=f=>d.querySelector(`[data-f="${f}"]`).value,m=gNumInput(g('monto'));
+  if(g('monto').trim()===''||m===null)continue;
+  if(m<=0)return alert('El monto de '+sueNombre(d.dataset.emp)+' tiene que ser mayor a 0.');
+  pagos.push({empleado_id:d.dataset.emp,fecha:fechaP,monto:m,dias:gNumInput(g('dias')),horas:gNumInput(g('horas')),detalle:g('detalle').trim()||null,medio});
+ }
+ if(!pagos.length)return alert('Poné el monto de al menos una persona.');
+ try{
+  await rpc('crm_pagar_personal_v1',{p_pagos:pagos});
+  cerrarModal();await gastosCargarExtra();SUE_MES=null;gastosRender();try{await cargarSupabase(true,['caja'])}catch(_){}
+ }catch(e){const falta=/crm_pagar_personal_v1|schema cache|does not exist/i.test(String(e.message));alert(falta?'Falta correr migracion_personal.sql en Supabase.':'No se pudieron registrar los pagos: '+e.message)}
+}
+function sueldoEditar(id){
+ const p=(state.empPagos||[]).find(x=>String(x.id)===String(id));if(!p)return;
+ abrirModal('✏️ Corregir pago',`<div class="space-y-3"><div><b>👤 ${esc(sueNombre(p.empleado_id))}</b></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small">Fecha</label><input id="spEFecha" type="date" class="border p-2 rounded w-full" value="${String(p.fecha).slice(0,10)}"></div><div><label class="small">Se pagó desde</label><select id="spEMedio" class="border p-2 rounded w-full">${sueMedios(p.medio)}</select></div></div>
+  <div class="grid grid-cols-3 gap-2"><div><label class="small">Monto</label><input id="spEMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${p.monto}"></div><div><label class="small">Días</label><input id="spEDias" inputmode="decimal" class="border p-2 rounded w-full" value="${p.dias??''}"></div><div><label class="small">Horas</label><input id="spEHoras" inputmode="decimal" class="border p-2 rounded w-full" value="${p.horas??''}"></div></div>
+  <div><label class="small">Trabajo / detalle</label><input id="spEDet" class="border p-2 rounded w-full" value="${esc(p.detalle||'')}"></div>
+  <p class="small">Se corrige también el movimiento de Caja.</p>
+  <button onclick="sueldoEditarOk('${p.id}')" class="bg-blue-600 px-4 py-2 rounded w-full font-semibold">Guardar cambios</button></div>`);
+}
+async function sueldoEditarOk(id){
+ const m=gNumInput(document.getElementById('spEMonto').value);if(m===null||m<=0)return alert('Ingresá el monto.');
+ try{
+  await rpc('crm_editar_pago_personal_v1',{p_id:Number(id),p_pago:{fecha:document.getElementById('spEFecha').value,medio:document.getElementById('spEMedio').value,monto:m,dias:gNumInput(document.getElementById('spEDias').value),horas:gNumInput(document.getElementById('spEHoras').value),detalle:document.getElementById('spEDet').value.trim()}});
+  cerrarModal();await gastosCargarExtra();gastosRender();try{await cargarSupabase(true,['caja'])}catch(_){}
+ }catch(e){alert('No se pudo corregir el pago: '+e.message)}
+}
+async function sueldoAnular(id){
+ const p=(state.empPagos||[]).find(x=>String(x.id)===String(id));if(!p)return;
+ if(!confirm(`¿Anular el pago de ${money(p.monto)} a ${sueNombre(p.empleado_id)} (${sueDiaTxt(p.fecha)})?\n\nSe borra el pago y también su salida de Caja. No se puede deshacer.`))return;
+ try{await rpc('crm_anular_pago_personal_v1',{p_id:Number(id)});await gastosCargarExtra();gastosRender();try{await cargarSupabase(true,['caja'])}catch(_){}}catch(e){alert('No se pudo anular el pago: '+e.message)}
+}
+function sueldoIr(pagoId){tab('gastos');GASTOS_MODO='sueldos';const p=(state.empPagos||[]).find(x=>String(x.id)===String(pagoId));if(p){const d=String(p.fecha).slice(0,7).split('-');SUE_MES=new Date(+d[0],+d[1]-1,1)}SUE_SEL='todas';gastosRender()}
 /* ───────── Copia de seguridad + Auditoría (Configuración, solo Dueño) ───────── */
-const BK_TABLAS=['caja','clientes','conceptos','inventario_bicicletas','taller','ventas','compras','proveedores','arqueos','recordatorios','productos_servicios','facturas','marcas_modelos','modelos_armado','armados','gastos','cheques','gastos_fijos','personas','gastos_personales','catalogo_productos','catalogo_pedidos','catalogo_config','catalogo_historial','cuentas','medios_cobro','transferencias_cuentas','ajustes_cuenta','pagos_proveedor','imputaciones_pago'];
+const BK_TABLAS=['caja','clientes','conceptos','inventario_bicicletas','taller','ventas','compras','proveedores','arqueos','recordatorios','productos_servicios','facturas','marcas_modelos','modelos_armado','armados','gastos','cheques','gastos_fijos','personas','gastos_personales','empleados','empleados_pagos','catalogo_productos','catalogo_pedidos','catalogo_config','catalogo_historial','cuentas','medios_cobro','transferencias_cuentas','ajustes_cuenta','pagos_proveedor','imputaciones_pago'];
 const BK_KEY='abasto_ultima_copia';
 function bkUltima(){try{return localStorage.getItem(BK_KEY)||''}catch(e){return ''}}
 function bkDiasSinCopia(){const u=bkUltima();if(!u)return null;return Math.floor((Date.now()-new Date(u).getTime())/864e5)}
