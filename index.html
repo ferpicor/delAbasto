@@ -1938,7 +1938,7 @@ const MAPEO_TABLAS={
  inventario_bicicletas:['stock',x=>({id:x.id,marca:x.marca||'',modelo:x.modelo||'',color:x.color||'',talle:x.talle||'',variante:[x.color,x.talle].filter(Boolean).join(' / '),nroSerie:x.nro_serie||'',sku:x.sku||'',precio:Number(x.precio)||0,costo:Number(x.costo)||0,cantidad:Number(x.stock)||0,minimo:(x.stock_minimo==null?null:Number(x.stock_minimo)),estado:x.estado||'Disponible'})],
  taller:['ots',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha_ingreso||x.created_at||new Date().toISOString(),cliente:x.cliente||'',telefono:x.telefono||'',email:cli?.email||'',bici:x.bicicleta||'',trabajo:x.trabajo||'',presupuesto:Number(x.presupuesto)||0,sena:Number(x.sena)||0,pagado:Number(x.precio_pagado)||0,costo:Number(x.costo)||0,estado:x.estado||'En taller',montoCobrar:Number(x.precio_cobrado)||0,promesa:x.fecha_promesa||'',prioridad:x.prioridad||'Normal',fechaPrioridad:x.fecha_prioridad||'',clienteId:x.cliente_id||null,fechaLista:x.fecha_lista||'',fechaEntrega:x.fecha_entrega||'',resenaPedida:x.resena_pedida_at||'',avisado:x.avisado_at||''})}],
  ventas:['ventas',x=>{const cli=state.clientes.find(c=>String(c.id)===String(x.cliente_id));return ({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),cliente:x.cliente||'Consumidor final',telefono:x.telefono||cli?.telefono||'',producto:x.producto||'Venta general',total:Number(x.total)||0,costo:Number(x.costo)||0,ganancia:Number(x.ganancia ?? ((Number(x.total)||0)-(Number(x.costo)||0))),cantidad:Number(x.cantidad)||1,medio:x.medio||x.medio_pago||'Efectivo',notas:x.notas||'',clienteId:x.cliente_id||null,proveedorDirectoId:x.proveedor_directo_id||null,seriePendiente:!!x.serie_pendiente,documento:x.cliente_documento||'',condicionIva:x.condicion_iva||'',nroSerie:x.nro_serie||'',marca:x.marca||'',modelo:x.modelo||'',sena:Number(x.sena)||0,pagado:Number(x.pagado)||0,montoCobrar:(x.precio_cobrado==null?null:Number(x.precio_cobrado)||0),facturaEstado:x.factura_estado||'',facturaTipo:x.factura_tipo||'',facturaNumero:x.factura_numero||'',facturaPuntoVenta:x.factura_punto_venta||'',cae:x.cae||'',caeVencimiento:x.cae_vencimiento||'',facturaFecha:x.factura_fecha||'',facturaCuenta:x.factura_cuenta||'',tipoVenta:x.tipoVenta||x.tipo_venta||'',email:x.cliente_email||cli?.email||'',direccion:x.cliente_direccion||cli?.direccion||'',stockId:x.stock_id||'',resenaPedida:x.resena_pedida_at||''})}],
- compras:['compras',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),proveedor:x.proveedor||'',producto:x.producto||'',cantidad:Number(x.cantidad)||0,costo:Number(x.costo)||0,total:Number(x.total)||0,medio:x.medio||x.medio_pago||'Otro',stockId:x.stock_id||'',proveedorId:x.proveedor_id==null?null:x.proveedor_id,comprobante:x.comprobante||'',legacy:x.legacy!==false,fechaFactura:x.fecha_factura||'',vencimiento:x.vencimiento||'',tipoComp:x.tipo_comprobante||'',cae:x.cae||'',cuitEmisor:x.cuit_emisor||'',neto:x.neto==null?null:Number(x.neto),iva:x.iva==null?null:Number(x.iva),archivo:x.archivo||'',_m:(window.__factSeen=true,('vencimiento' in x)&&(window.__factMig=true),0)})],
+ compras:['compras',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),proveedor:x.proveedor||'',producto:x.producto||'',cantidad:Number(x.cantidad)||0,costo:Number(x.costo)||0,total:Number(x.total)||0,medio:x.medio||x.medio_pago||'Otro',stockId:x.stock_id||'',proveedorId:x.proveedor_id==null?null:x.proveedor_id,comprobante:x.comprobante||'',legacy:x.legacy!==false,fechaFactura:x.fecha_factura||'',vencimiento:x.vencimiento||'',tipoComp:x.tipo_comprobante||'',cae:x.cae||'',cuitEmisor:x.cuit_emisor||'',neto:x.neto==null?null:Number(x.neto),iva:x.iva==null?null:Number(x.iva),archivo:x.archivo||'',archivoPrevio:x.archivo_previo||'',_m:(window.__factSeen=true,('vencimiento' in x)&&(window.__factMig=true),0)})],
  proveedores:['proveedores',x=>({id:x.id,nombre:x.nombre||'',contacto:x.contacto||'',cuit:x.cuit||'',fecha:x.created_at||new Date().toISOString()})],
  arqueos:['arqueos',x=>({id:x.id,fecha:x.fecha||x.created_at||new Date().toISOString(),teorico:Number(x.teorico)||0,real:Number(x.real)||0,diferencia:Number(x.diferencia)||0,obs:x.obs||x.observaciones||'',tipo:x.tipo||'cierre'})],
  recordatorios:['recordatorios',x=>({id:x.id,fecha:x.fecha||'',cliente:x.cliente||'',texto:x.texto||'',hecho:!!x.hecho,hecho_at:x.hecho_at||'',prioridad:x.prioridad||'',vence:x.vence||'',created_at:x.created_at||new Date().toISOString()})],
@@ -3967,7 +3967,7 @@ saIniciar();
 var FIN={cuentas:[],medios:[],saldos:[],transf:[],ajustes:[],error:'',cargado:false};
 const FIN_LEGACY=['Efectivo','Transferencia','Débito','Crédito','Mercado Pago','Crédito proveedor','Otro','Débito automático','Tarjeta','Cheque'];
 const FIN_EXTRAS=['Débito automático','Tarjeta','Cheque','Crédito proveedor'];
-const FIN_EGRESO_IDS=['pMedio','ppRcMedio','gpMedio','rtMedio','gPagMedio','fcMedio'];
+const FIN_EGRESO_IDS=['pMedio','ppRcMedio','gpMedio','rtMedio','gPagMedio','fcMedio','fpMedio'];
 function finMedioTipo(n){
  const m=FIN.medios.find(x=>x.nombre===n);if(m)return m.tipo;
  return ({'Efectivo':'Efectivo','Transferencia':'Transferencia','Débito':'Débito','Crédito':'Crédito','Mercado Pago':'Billetera'})[n]||'Otro';
@@ -4386,25 +4386,33 @@ function finpAbrirPagar(provId,compraId){
  const monto=c?c.saldo:p.deuda;
  abrirModal('💸 Pagar a '+p.nombre,`<div class="space-y-3">
   <div class="p-3 rounded-lg bg-slate-50 text-sm">Debés <b class="money">${money(p.deuda)}</b>${p.aFavor>0?` · tenés <b class="money">${money(p.aFavor)}</b> a favor`:''}</div>
-  <div class="grid grid-cols-2 gap-2"><div><label class="small">Monto</label><input id="fpMonto" type="number" min="0" step="0.01" value="${monto>0?monto:''}" class="border p-2 rounded w-full" oninput="finpResumen('fp')"></div><div><label class="small">Fecha</label><input id="fpFecha" type="date" value="${fechaLocalHoy()}" class="border p-2 rounded w-full"></div></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small">Monto</label><input id="fpMonto" type="number" min="0" step="0.01" value="${monto>0?monto:''}" class="border p-2 rounded w-full" oninput="finpResumen('fp');mmResumenTodos()"></div><div><label class="small">Fecha</label><input id="fpFecha" type="date" value="${fechaLocalHoy()}" class="border p-2 rounded w-full"></div></div>
   <label class="text-sm flex gap-2 items-center"><input type="checkbox" id="fpRegul" onchange="finpToggleRegul()"> Ya estaba pagado antes (no mueve plata de Caja)</label>
-  <div id="fpMedioBox" class="grid grid-cols-2 gap-2"><div><label class="small">Sale de (medio de pago)</label><select id="fpMedio" class="border p-2 rounded w-full">${finpOpcionesMedio().map(m=>`<option>${esc(m)}</option>`).join('')}</select></div><div><label class="small">Referencia / N° de operación</label><input id="fpRef" class="border p-2 rounded w-full" placeholder="Opcional"></div></div>
+  <div id="fpMedioBox" class="grid grid-cols-2 gap-2"><div><label class="small">Sale de (medio de pago)</label><select id="fpMedio" onchange="mmResumenTodos()" class="border p-2 rounded w-full">${finpOpcionesMedio().map(m=>`<option>${esc(m)}</option>`).join('')}</select></div><div><label class="small">Referencia / N° de operación</label><input id="fpRef" class="border p-2 rounded w-full" placeholder="Opcional"></div></div>
+  <div id="fpMmBox">${mmBloque('fp',{base:'fpMedio',kind:()=>'egr',excluir:['Crédito proveedor','Pago directo a proveedor'],total:()=>gNumInput(document.getElementById('fpMonto')?.value)},'➕ Pagar una parte con otro medio')}</div>
   ${finpImputUI('fp',provId)}
   <button id="fpBtn" type="button" onclick="finpConfirmarPago(${p.id})" class="bg-blue-600 text-white px-4 py-2 rounded w-full font-semibold">Registrar pago</button></div>`);
  if(c){const r=document.querySelector('input[name="fpModo"][value="manual"]');if(r){r.checked=true;finpModo('fp');const i=document.querySelector(`.fp-imp[data-cid="${compraId}"]`);if(i){i.value=monto;finpResumen('fp')}}}
  finpResumen('fp');
 }
-function finpToggleRegul(){const r=document.getElementById('fpRegul')?.checked;const b=document.getElementById('fpMedioBox');if(b)b.style.display=r?'none':'';if(r){const a=document.querySelector('input[name="fpModo"][value="anticipo"]');if(a){a.disabled=true;if(a.checked){document.querySelector('input[name="fpModo"][value="auto"]').checked=true;finpModo('fp')}}}else{const a=document.querySelector('input[name="fpModo"][value="anticipo"]');if(a)a.disabled=false}}
+function finpToggleRegul(){const r=document.getElementById('fpRegul')?.checked;const b=document.getElementById('fpMedioBox');if(b)b.style.display=r?'none':'';const mb=document.getElementById('fpMmBox');if(mb)mb.style.display=r?'none':'';if(r)mmLimpiar('fp');if(r){const a=document.querySelector('input[name="fpModo"][value="anticipo"]');if(a){a.disabled=true;if(a.checked){document.querySelector('input[name="fpModo"][value="auto"]').checked=true;finpModo('fp')}}}else{const a=document.querySelector('input[name="fpModo"][value="anticipo"]');if(a)a.disabled=false}}
 async function finpConfirmarPago(provId){
  const monto=finpR(document.getElementById('fpMonto')?.value);if(!(monto>0))return alert('Poné un monto mayor a 0.');
  const regul=!!document.getElementById('fpRegul')?.checked;
  const im=finpLeerImput('fp',monto);if(im.error)return alert(im.error);
+ const dv=regul?{principal:monto,partes:[]}:mmDividir('fp',monto);if(dv.error)return alert(dv.error);
  const medio=regul?null:document.getElementById('fpMedio')?.value;
+ const fecha=document.getElementById('fpFecha')?.value||null,ref=(document.getElementById('fpRef')?.value||'').trim()||null;
  const btn=document.getElementById('fpBtn');if(btn){btn.disabled=true;btn.textContent='⏳ Registrando...'}
  try{
-  await rpc('crm_pagar_proveedor_v1',{p_proveedor_id:provId,p_monto:monto,p_fecha:document.getElementById('fpFecha')?.value||null,p_medio:medio,p_referencia:(document.getElementById('fpRef')?.value||'').trim()||null,p_modo:im.modo,p_imputaciones:im.imps,p_regularizar:regul});
+  if(dv.partes.length){
+   /* pago dividido: cada parte es un pago y una salida de Caja propios; es todo o nada (una sola operación en la base) */
+   const partes=[{monto:dv.principal,medio},...dv.partes.map(x=>({monto:x.monto,medio:x.medio}))];
+   try{await rpc('crm_pagar_proveedor_multi_v1',{p_proveedor_id:provId,p_partes:partes,p_fecha:fecha,p_referencia:ref,p_modo:im.modo,p_imputaciones:im.imps})}
+   catch(e){if(/crm_pagar_proveedor_multi_v1|schema cache|Could not find the function/i.test(String(e&&e.message||e)))throw new Error('Falta correr migracion_pago_proveedor_multi.sql en Supabase para pagar con más de un medio.');throw e}
+  }else await rpc('crm_pagar_proveedor_v1',{p_proveedor_id:provId,p_monto:monto,p_fecha:fecha,p_medio:medio,p_referencia:ref,p_modo:im.modo,p_imputaciones:im.imps,p_regularizar:regul});
   await cargarSupabase(true,['compras','caja']);
-  alert(regul?'Deuda regularizada (no se movió Caja).':'Pago registrado y descontado de la cuenta.');
+  alert(regul?'Deuda regularizada (no se movió Caja).':dv.partes.length?`Pago registrado en ${dv.partes.length+1} medios y descontado de la cuenta.`:'Pago registrado y descontado de la cuenta.');
   abrirFichaProveedor(provId);
  }catch(e){alert('No se registró el pago.\n\n'+e.message);if(btn){btn.disabled=false;btn.textContent='Registrar pago'}}
 }
@@ -5040,6 +5048,42 @@ function factProvDeRemito(){
  return p;
 }
 
+/* ---------- "Nota de pedido interna" del proveedor (PDF con texto, sin QR ni CAE) ----------
+   No es una factura: es el pedido que el proveedor arma antes de facturar ("PED 0008-00789171/X", condición "Cdo Anticip.").
+   Trae fecha, número, renglones y el total en la última fila ("SUB-TOTAL … NETO IVA TOTAL"). El papel no dice quién es el proveedor. */
+function factEsPedido(t){t=String(t||'');return /nota\s+de\s+pedido/i.test(t)&&/\bPED\s*\d{4}\s*-\s*\d{8}/i.test(t)}
+function factParsePedido(t){
+ t=String(t||'');if(!factEsPedido(t))return null;
+ const o={items:[],total:0,verificado:false};
+ const n=t.match(/\bPED\s*(\d{4})\s*-\s*(\d{8})/i);o.comprobante=`${n[1]}-${n[2]}`;
+ const f=t.match(/fecha\s*:?\s*(\d{2})\/(\d{2})\/(20\d{2})/i);
+ if(f){const iso=`${f[3]}-${f[2]}-${f[1]}`;if(!isNaN(new Date(iso)))o.fecha=iso}
+ const L=t.split('\n').map(x=>x.trim()).filter(Boolean);
+ const ih=L.findIndex(l=>/sub-?\s*total/i.test(l)&&/\biva\b/i.test(l));
+ if(ih>=0&&L[ih+1]){
+  const nums=(L[ih+1].match(/\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)/g)||[]).map(factNum).filter(x=>x>0);
+  for(let i=0;i+1<nums.length;i++){const iva=nums[i],tot=nums[i+1],neto=tot-iva;
+   if(neto>0&&[0.21,0.105,0.27].some(r=>Math.abs(iva/neto-r)<0.0015)){o.total=Math.round(tot*100)/100;o.verificado=true;break}}
+  if(!o.total&&nums.length)o.total=nums[nums.length-1];
+ }
+ for(const ln of L){
+  const m=ln.match(/(?:^|\s)(\d{9})\s+(.+?)\s+(?:KI\s+)?(\d{1,5}),(\d{2})\s+(\d{1,3}(?:\.\d{3})*,\d{2})\s+\d{1,3}(?:\.\d{3})*,/);
+  if(m)o.items.push({codigo:m[1],desc:m[2].replace(/\s+KI$/,'').replace(/\s+/g,' ').trim(),cant:Number(m[3]+'.'+m[4])});
+ }
+ const c=t.match(/Condici[oó]n\s*:\s*([^\n]+?)(?:\s+[A-Z])?(?:\s{2,}|\n|$)/);if(c)o.condicion=c[1].replace(/\s+[A-Z]$/,'').trim();
+ o.anticipado=/anticip/i.test(o.condicion||t);
+ return o;
+}
+function factDetallePedido(d){
+ let x=`Pedido ${d.comprobante}`;
+ if(d.items.length)x+=': '+d.items.map(i=>`${Number.isInteger(i.cant)?i.cant:String(i.cant).replace('.',',')}x ${i.desc} (${i.codigo})`).join('; ');
+ return x.length>480?x.slice(0,477)+'...':x;
+}
+function factProvDePedido(){
+ let id='';try{id=localStorage.getItem('fact_pedido_prov')||''}catch(_){}
+ return id?((state.proveedores||[]).find(x=>String(x.id)===String(id))||null):null;
+}
+
 /* ---------- datos que no vienen en el QR: vencimiento, neto e IVA ---------- */
 function factParseTexto(t,total){
  const o={};t=String(t||'');
@@ -5136,6 +5180,16 @@ async function factProcesar(it){
    }catch(e){console.error(e);it.avisos.push({t:'info',m:'No pude leer el texto de la foto ('+String(e&&e.message||e).slice(0,120)+'). Completá los datos mirando la imagen.'})}
    it.prog='';
   }
+  if(it.origen==='manual'&&it.esPdf){
+   const d=factParsePedido(txt);
+   if(d){
+    it.origen='pedido';f.tipo='X';f.comprobante=d.comprobante;it.pedidoDetalle=factDetallePedido(d);
+    if(d.fecha)f.fecha=d.fecha;else it.avisos.push({t:'warn',m:'No pude leer la fecha del pedido: puse la de hoy. Corregila mirando el documento.'});
+    if(d.total){f.total=String(d.total);if(!d.verificado)it.avisos.push({t:'warn',m:'No pude comprobar el total contra el IVA del documento. Compará con el papel antes de registrar.'})}else it.avisos.push({t:'warn',m:'No pude leer el total. Completalo mirando el documento.'});
+    const pv=factProvDePedido();if(pv){f.provId=String(pv.id);it.provPor='formato'}
+    it.avisos.push({t:'warn',m:'Esto es una NOTA DE PEDIDO interna, no una factura: no tiene CAE ni QR de ARCA. Se carga como comprobante X'+(d.anticipado?' y la condición es contado anticipado: se paga antes del envío, por eso no lleva vencimiento':'')+'. Cuando te llegue la factura de este pedido NO la cargues como compra nueva: se duplicaría lo que debés.'});
+   }
+  }
   if(it.origen==='manual'&&txt.trim().length>40){
    const d=factDatosDeTexto(txt);
    if(d.total||d.nro){it.origen='texto';
@@ -5145,13 +5199,13 @@ async function factProcesar(it){
     it.avisos.push({t:'warn',m:'No encontré el QR de ARCA en este PDF: leí los datos del texto. Revisá bien número, fecha y total.'})}
   }
   if(it.origen==='manual')it.avisos.push({t:'info',qrfalta:1,m:it.esPdf?'No pude leer este PDF automáticamente. Completá los datos mirando el documento.':'No pude leer el QR de esta foto (si está borroso o chico no se lee). Completá los datos mirando la imagen.'});
-  if(it.origen!=='manual'&&it.origen!=='remito'){
+  if(it.origen!=='manual'&&it.origen!=='remito'&&it.origen!=='pedido'){
    const tx=factParseTexto(txt,Number(f.total));
    if(tx.vence)f.vence=tx.vence;else if(tx.plazo)f.vence=factSumarDias(f.fecha,tx.plazo);
    if(tx.neto){f.neto=String(tx.neto);f.iva=String(tx.iva)}
    if(tx.vence||tx.plazo)it.venceDe=tx.vence?'del documento':`${tx.plazo} días desde la fecha de la factura`;
   }
-  f.producto=f.comprobante?(f.tipo==='X'?'Comprobante ':'Factura ')+f.comprobante:'';
+  f.producto=it.origen==='pedido'&&it.pedidoDetalle?it.pedidoDetalle:(f.comprobante?(f.tipo==='X'?'Comprobante ':'Factura ')+f.comprobante:'');
   factResolverProveedor(it);factChequear(it);
   it.estado='listo';
  }catch(e){it.estado='error';it.msg=String(e&&e.message||e)}
@@ -5189,12 +5243,43 @@ function factChequear(it){
  it.avisos=av.concat(nuevos);
 }
 
+/* ---------- completar un pedido ya cargado con su factura real (así la compra no se duplica) ---------- */
+function factPedidosAbiertos(it){
+ const f=it.f;if(!FIN2.ok||!f.provId||f.provId==='__nuevo__'||f.tipo==='X'||it.origen==='pedido'||it.origen==='remito')return [];
+ const tomados=new Set(FACT.cola.filter(o=>o!==it&&o.vincularId).map(o=>String(o.vincularId)));
+ return (state.compras||[]).filter(c=>!c.legacy&&String(c.proveedorId)===String(f.provId)&&!c.cae&&(c.tipoComp==='X'||/^\s*pedido\b/i.test(c.producto||''))&&FIN2.compras[String(c.id)]&&!tomados.has(String(c.id)))
+  .sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).slice(0,8);
+}
+function factVincularAuto(it){ /* si UN solo pedido tiene exactamente el mismo total, viene elegido; si no, queda en "compra nueva" */
+ if(it.vincularElegido)return;
+ const t=Number(it.f.total)||0,ig=t>0?factPedidosAbiertos(it).filter(c=>Math.abs((Number(c.total)||0)-t)<1):[];
+ it.vincularId=ig.length===1?String(ig[0].id):'';
+}
+function factVincularHTML(it){
+ const cands=factPedidosAbiertos(it);
+ if(!cands.length){it.vincularId='';return ''}
+ if(it.vincularId&&!cands.some(c=>String(c.id)===String(it.vincularId)))it.vincularId='';
+ factVincularAuto(it);
+ const n=it.id,t=Number(it.f.total)||0;
+ const estado=c=>{const p=FIN2.compras[String(c.id)]||{};return p.saldo>0.004?(p.pagado>0?'pago parcial':'pendiente de pago'):'ya pagado'};
+ const opts=cands.map(c=>`<option value="${c.id}" ${String(it.vincularId)===String(c.id)?'selected':''}>${esc(String(c.producto||'').slice(0,44))} · ${finpFechaCorta(String(c.fecha).slice(0,10))} · ${money(c.total)} · ${estado(c)}</option>`).join('');
+ const sel=cands.find(c=>String(c.id)===String(it.vincularId));let nota='';
+ if(sel){
+  const p=FIN2.compras[String(sel.id)]||{},dif=redondear2(t-(Number(sel.total)||0));
+  if(t>0&&(Number(p.pagado)||0)>t+0.004)nota=`<span style="color:#fb7185">Ese pedido ya tiene pagado ${money(p.pagado)}, más que el total de esta factura: no se puede completar. Anulá el pago que sobra desde la ficha del proveedor o cargala como compra nueva.</span>`;
+  else if(Math.abs(dif)<1)nota='✓ El total coincide con el del pedido. Se completa esa compra con el número, el CAE y el archivo de la factura; lo que ya pagaste se mantiene.';
+  else nota=`El total de la factura (${money(t)}) es distinto al del pedido (${money(sel.total)}): la compra pasa a valer ${money(t)}${dif>0?` y queda ${money(dif)} más por pagar`:''}. Revisá que sea la factura de ese pedido.`;
+ }
+ return `<div class="rounded-lg p-3 small" style="background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35)"><b style="color:#38bdf8">🔗 ¿Es la factura de un pedido que ya cargaste?</b><div class="mt-1">Si lo es, elegilo: se completa esa misma compra y la deuda no se duplica.</div><select id="fc${n}_vinc" class="border p-2 rounded w-full mt-2" onchange="factVincularSel(${n})"><option value="">No, es una compra nueva</option>${opts}</select>${nota?`<div class="mt-1">${nota}</div>`:''}</div>`;
+}
+function factVincularSel(id){const it=factGuardarCampos(id);if(!it)return;const s=document.getElementById(`fc${id}_vinc`);it.vincularId=s?s.value:'';it.vincularElegido=true;factRenderCard(id)}
+
 /* ---------- pantalla ---------- */
 function factAbrir(){
  if(!puede('compras'))return alert('Tu usuario no puede cargar compras.');
  if(!FIN2.ok)return alert('Para cargar facturas falta correr migracion_finanzas_f2.sql en Supabase.');
  abrirModal('📥 Cargar facturas',`<div class="space-y-3">
-  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT (en una foto, el QR tiene que verse grande: si no se lee, podés sumar una foto solo del QR); los remitos "no válidos como factura" se leen por el texto de la foto (tarda unos segundos). Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
+  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT (en una foto, el QR tiene que verse grande: si no se lee, podés sumar una foto solo del QR); los remitos "no válidos como factura" se leen por el texto de la foto (tarda unos segundos); las notas de pedido (PED) del proveedor en PDF también se leen, pero NO son facturas. Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
   <label class="block border-2 border-dashed rounded-lg p-4 text-center cursor-pointer" ondragover="event.preventDefault()" ondrop="event.preventDefault();factAgregar(event.dataTransfer.files)" style="border-color:#475569"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="factAgregar(this.files);this.value=''"><b>📎 Tocá para elegir archivos</b><div class="small text-slate-500">o arrastralos acá</div></label>
   <div id="factLista" class="space-y-3"></div></div>`);
  factRenderLista();
@@ -5204,14 +5289,14 @@ function factRenderCard(id){const it=FACT.cola.find(x=>x.id===id),el=document.ge
 function factAvisoHTML(a){const col=a.t==='err'?'#fb7185':a.t==='warn'?'#fbbf24':'#94a3b8';return `<div class="small" style="color:${col}">${a.t==='err'?'⛔':a.t==='warn'?'⚠️':'ℹ️'} ${esc(a.m)}</div>`}
 function factCardHTML(it){
  const f=it.f,n=it.id;
- const cab=`<div class="flex justify-between gap-2 items-start"><div class="min-w-0"><b class="break-all">${esc(it.nombre)}</b><div class="small text-slate-500">${it.estado==='leyendo'?`<span id="factProg${n}">⏳ ${esc(it.prog||'Leyendo...')}</span>`:it.estado==='registrada'?'✅ Registrada':it.estado==='error'?'⛔ '+esc(it.msg):it.origen==='qr'?'✅ QR de ARCA leído':it.origen==='texto'?'🟡 Leído del texto (revisar)':it.origen==='remito'?'🔎 Remito leído de la foto (revisar)':'✍️ Carga asistida'}</div></div>${it.estado!=='registrada'?`<button type="button" onclick="factQuitar(${n})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700" style="flex:none">Quitar</button>`:''}</div>`;
+ const cab=`<div class="flex justify-between gap-2 items-start"><div class="min-w-0"><b class="break-all">${esc(it.nombre)}</b><div class="small text-slate-500">${it.estado==='leyendo'?`<span id="factProg${n}">⏳ ${esc(it.prog||'Leyendo...')}</span>`:it.estado==='registrada'?'✅ Registrada':it.estado==='error'?'⛔ '+esc(it.msg):it.origen==='qr'?'✅ QR de ARCA leído':it.origen==='texto'?'🟡 Leído del texto (revisar)':it.origen==='remito'?'🔎 Remito leído de la foto (revisar)':it.origen==='pedido'?'🧾 Nota de pedido leída del PDF (revisar)':'✍️ Carga asistida'}</div></div>${it.estado!=='registrada'?`<button type="button" onclick="factQuitar(${n})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700" style="flex:none">Quitar</button>`:''}</div>`;
  if(it.estado==='leyendo'||it.estado==='error'||it.estado==='registrada')return `<div class="border rounded-lg p-3 space-y-2">${cab}${it.estado==='registrada'?`<div class="small">${esc(it.resumen||'')}</div>`:''}</div>`;
  const prov=(state.proveedores||[]).slice().sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
  const sel=`<select id="fc${n}_prov" onchange="factCambiarProv(${n})" class="border p-2 rounded w-full"><option value="">— Elegí el proveedor —</option>${prov.map(p=>`<option value="${p.id}" ${String(f.provId)===String(p.id)?'selected':''}>${esc(p.nombre)}${p.cuit?'':' (sin CUIT)'}</option>`).join('')}<option value="__nuevo__" ${f.provId==='__nuevo__'?'selected':''}>➕ Crear proveedor nuevo…</option></select>`;
  const nuevo=f.provId==='__nuevo__'?`<div class="grid grid-cols-2 gap-2 mt-2"><input id="fc${n}_pnom" class="border p-2 rounded" placeholder="Nombre del proveedor" value="${esc(f.provNombre)}"><input id="fc${n}_pcuit" class="border p-2 rounded" placeholder="CUIT" value="${esc(f.cuitEmisor)}"></div>`:'';
  const provHint=f.provId&&f.provId!=='__nuevo__'?(it.provPor==='cuit'?'<div class="small" style="color:#34d399">✓ Proveedor encontrado por CUIT</div>':it.provPor==='formato'?'<div class="small" style="color:#34d399">✓ Proveedor asignado por el formato del comprobante (el papel no lo dice). Si no es, cambialo y queda recordado.</div>':it.sugerido?'<div class="small" style="color:#fbbf24">Sugerido por el nombre. Confirmá que sea el correcto.</div>':(f.cuitEmisor?'<div class="small text-slate-500">Se va a guardar el CUIT en este proveedor.</div>':'')):(f.cuitEmisor&&f.provId!=='__nuevo__'?`<div class="small text-slate-500">No hay un proveedor con el CUIT ${esc(factCuitFmt(f.cuitEmisor))}${it.nombreARCA?` (ARCA: ${esc(it.nombreARCA)})`:''}. Elegilo de la lista o creá uno nuevo.</div>`:'');
  const tipoSel=`<select id="fc${n}_tipo" class="border p-2 rounded w-full">${FACT_TIPO_OPC.map(o=>`<option value="${o[0]}" ${f.tipo===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`;
- const prev=it.thumb?`<div><img src="${it.thumb}" alt="Vista previa" onclick="factAbrirOriginal(${n})" style="max-width:100%;max-height:${(it.origen==='manual'||it.origen==='remito')?460:170}px;cursor:zoom-in;border-radius:6px;border:1px solid #475569"><div class="small text-slate-500">Tocá la imagen para verla completa.</div></div>`:'';
+ const prev=it.thumb?`<div><img src="${it.thumb}" alt="Vista previa" onclick="factAbrirOriginal(${n})" style="max-width:100%;max-height:${(it.origen==='manual'||it.origen==='remito'||it.origen==='pedido')?460:170}px;cursor:zoom-in;border-radius:6px;border:1px solid #475569"><div class="small text-slate-500">Tocá la imagen para verla completa.</div></div>`:'';
  const plazos=[5,7,15,30].map(d=>`<button type="button" onclick="factPlazo(${n},${d})" class="text-xs px-2 py-1 rounded bg-slate-100 text-slate-700">+${d} d</button>`).join(' ');
  const form=`<div class="space-y-2">
   <div><label class="small text-slate-500">Proveedor</label>${sel}${nuevo}${provHint}</div>
@@ -5224,7 +5309,8 @@ function factCardHTML(it){
  const av=it.avisos.filter(a=>!a.qrfalta).map(factAvisoHTML).join('');
  const sinLeer=it.origen==='manual'?`<div class="rounded-lg p-3 small" style="background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.35)"><b style="color:#fbbf24">⚠️ No pude leer los datos de ${it.esPdf?'este PDF':'esta foto'}.</b> ${it.esPdf?'No tiene el QR de ARCA ni texto que se pueda leer.':'El número, la fecha, el total y el CUIT salen del <b>QR de ARCA</b> y en la foto quedó muy chico o borroso (con la hoja entera en la foto el QR no llega a leerse).'}<div class="mt-1">${it.esPdf?'':'📄 <b>Lo mejor:</b> pedile el PDF de la factura al proveedor: se lee solo.<br>'}📷 O sacá una foto <b>solo del cuadrito del QR</b> (abajo a la izquierda), de cerca, plana y con buena luz, y sumala acá. La foto de la hoja queda guardada como comprobante.</div><label class="inline-block mt-2 cursor-pointer text-xs px-3 py-2 rounded-lg bg-slate-100 text-slate-700" style="font-weight:600">📷 Sumar foto del QR<input type="file" accept="image/*,application/pdf" class="hidden" onchange="factQRExtra(${n},this.files);this.value=''"></label></div>`:'';
  const bloqueado=it.avisos.some(a=>a.t==='err');
- return `<div class="border rounded-lg p-3 space-y-3">${cab}${sinLeer}<div class="${(it.origen==='manual'||it.origen==='remito')&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">✅ Registrar compra (queda pendiente de pago)</button></div>`;
+ const vinc=factVincularHTML(it);
+ return `<div class="border rounded-lg p-3 space-y-3">${cab}${sinLeer}<div class="${(it.origen==='manual'||it.origen==='remito'||it.origen==='pedido')&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${vinc}${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">${it.vincularId?'🔗 Completar el pedido con esta factura (no se crea otra compra)':'✅ Registrar compra (queda pendiente de pago)'}</button></div>`;
 }
 function factGuardarCampos(id){
  const it=FACT.cola.find(x=>x.id===id);if(!it)return null;const g=k=>document.getElementById(`fc${id}_${k}`),f=it.f;
@@ -5235,7 +5321,7 @@ function factGuardarCampos(id){
 function factCambiarProv(id){
  const it=factGuardarCampos(id);if(!it)return;
  if(it.f.provId==='__nuevo__'&&!it.f.provNombre)it.f.provNombre=it.nombreARCA||'';
- it.provPor=null;it.sugerido=false;factChequear(it);factRenderCard(id);
+ it.provPor=null;it.sugerido=false;it.vincularId='';it.vincularElegido=false;factChequear(it);factRenderCard(id);
 }
 function factPlazo(id,dias){const it=factGuardarCampos(id);if(!it)return;it.f.vence=dias&&it.f.fecha?factSumarDias(it.f.fecha,dias):'';it.venceDe='';factRenderCard(id)}
 function factQuitar(id){FACT.cola=FACT.cola.filter(x=>x.id!==id);factRenderLista()}
@@ -5257,10 +5343,10 @@ async function factSubirArchivo(file){
  return ruta;
 }
 async function factBorrarArchivo(ruta){if(!ruta)return;try{await supabaseClient.storage.from('facturas').remove([ruta])}catch(_){}}
-async function factVerArchivo(id){
- const c=(state.compras||[]).find(x=>String(x.id)===String(id));if(!c||!c.archivo)return;
+async function factVerArchivo(id,previo){
+ const c=(state.compras||[]).find(x=>String(x.id)===String(id)),ruta=c?(previo?c.archivoPrevio:c.archivo):'';if(!c||!ruta)return;
  const w=window.open('','_blank');
- try{const {data,error}=await supabaseClient.storage.from('facturas').createSignedUrl(c.archivo,300);if(error)throw error;if(w)w.location.href=data.signedUrl;else window.location.href=data.signedUrl}
+ try{const {data,error}=await supabaseClient.storage.from('facturas').createSignedUrl(ruta,300);if(error)throw error;if(w)w.location.href=data.signedUrl;else window.location.href=data.signedUrl}
  catch(e){if(w)w.close();alert('No se pudo abrir el archivo: '+(e.message||e))}
 }
 
@@ -5287,20 +5373,30 @@ async function factRegistrar(id){
    const p=await dbInsert('proveedores',{nombre:f.provNombre,contacto:'',cuit:cu||null});provId=String(p.id);
   }
   ruta=await factSubirArchivo(it.file);
+  const vinc=it.vincularId?(state.compras||[]).find(c=>String(c.id)===String(it.vincularId)):null;
+  if(vinc){
+   /* la factura completa un pedido ya cargado: se actualiza esa compra (no se crea otra) */
+   let det=(f.producto||('Factura '+f.comprobante)).trim()+' · '+String(vinc.producto||'');if(det.length>480)det=det.slice(0,477)+'...';
+   const datos={total,proveedor_id:Number(provId),comprobante:f.comprobante||'',tipo:f.tipo||'',fecha_factura:f.fecha,vencimiento:f.vence||'',cae:f.cae||'',cuit_emisor:factSoloDig(f.cuitEmisor)||'',cuit_receptor:factSoloDig(f.cuitReceptor)||'',neto:f.neto!==''?Number(f.neto):'',iva:f.iva!==''?Number(f.iva):'',archivo:ruta,producto:det};
+   try{await rpc('crm_vincular_factura_v1',{p_compra_id:Number(vinc.id),p_datos:datos})}
+   catch(e){if(/crm_vincular_factura_v1|schema cache|Could not find the function/i.test(String(e&&e.message||e)))throw new Error('Falta correr migracion_pago_proveedor_multi.sql en Supabase para completar un pedido con su factura.');throw e}
+  }else{
   const compra={fecha:fechaHoraLocal(f.fecha),producto:f.producto||('Factura '+f.comprobante).trim()||'Factura',cantidad:1,costo:total,total,medio:'Crédito proveedor',comprobante:f.comprobante||null,fecha_factura:f.fecha,vencimiento:f.vence||null,tipo_comprobante:f.tipo||null,cae:f.cae||null,cuit_emisor:factSoloDig(f.cuitEmisor)||null,cuit_receptor:factSoloDig(f.cuitReceptor)||null,neto:f.neto!==''?Number(f.neto):null,iva:f.iva!==''?Number(f.iva):null,archivo:ruta};
   await rpc('crm_crear_compra_v2',{p_compra:compra,p_proveedor_id:Number(provId),p_pago:null,p_stock_id:null,p_actualizar_costo:false,p_usar_saldo:false});
+  }
   const prov=(state.proveedores||[]).find(p=>String(p.id)===String(provId));
   if(f.cuitEmisor&&factCuitValido(f.cuitEmisor)&&prov&&!factSoloDig(prov.cuit)){try{await dbUpdate('proveedores',provId,{cuit:factSoloDig(f.cuitEmisor)})}catch(_){}}
   factAprenderCuit(f.cuitReceptor);
   if(it.origen==='remito'){try{localStorage.setItem('fact_remito_prov',String(provId))}catch(_){}}
+  if(it.origen==='pedido'){try{localStorage.setItem('fact_pedido_prov',String(provId))}catch(_){}}
   await cargarSupabase(true,['compras','caja','proveedores']);try{await finpCargar()}catch(_){}
   try{actualizarSelectProveedores();renderCompras()}catch(_){}
   const nomP=((state.proveedores||[]).find(p=>String(p.id)===String(provId))||{}).nombre||f.provNombre;
-  it.estado='registrada';it.resumen=`${nomP} · ${f.comprobante||'sin número'} · ${money(total)}${f.vence?' · vence '+finpFechaCorta(f.vence):' · sin vencimiento'}`;
+  it.estado='registrada';it.resumen=(vinc?'🔗 Completó el pedido (no se creó otra compra) · ':'')+`${nomP} · ${f.comprobante||'sin número'} · ${money(total)}${vinc?'':f.vence?' · vence '+finpFechaCorta(f.vence):' · sin vencimiento'}`;
   factRenderCard(id);
  }catch(e){
   console.error(e);if(ruta)factBorrarArchivo(ruta);
-  if(btn){btn.disabled=false;btn.textContent='✅ Registrar compra (queda pendiente de pago)'}
+  if(btn){btn.disabled=false;btn.textContent=it.vincularId?'🔗 Completar el pedido con esta factura (no se crea otra compra)':'✅ Registrar compra (queda pendiente de pago)'}
   alert('No se registró la compra. No se guardó nada.\n\n'+factMsgError(e));
  }
 }
@@ -5335,6 +5431,7 @@ function factChipsCompra(c){
  let h=factVencChip(c);
  if(c.tipoComp==='X')h+=' <span class="fp-chip fp-warn">informal</span>';
  if(c.archivo)h+=` <button type="button" onclick="factVerArchivo('${c.id}')" class="fp-chip fp-ok" style="cursor:pointer" title="Ver la factura">📎</button>`;
+ if(c.archivoPrevio)h+=` <button type="button" onclick="factVerArchivo('${c.id}',1)" class="fp-chip fp-warn" style="cursor:pointer" title="Ver el pedido original, que se completó con esta factura">📄 pedido</button>`;
  return h;
 }
 function factBannerVenc(){
@@ -8512,9 +8609,10 @@ async function eliminarRegistro(tabla,id,afterDelete=''){
  if(!confirm('¿Eliminar este registro? Esta acción no se puede deshacer.'+extra))return;
  try{
   syncStatus('⏳ Eliminando...');
-  const arch=tabla==='compras'?((state.compras||[]).find(c=>String(c.id)===String(id))||{}).archivo:'';
+  const compraDel=tabla==='compras'?((state.compras||[]).find(c=>String(c.id)===String(id))||{}):{},arch=compraDel.archivo||'',archPrevio=compraDel.archivoPrevio||'';
   const res=await dbDelete(tabla,id);
   if(arch)factBorrarArchivo(arch);
+  if(archPrevio)factBorrarArchivo(archPrevio);
   await cargarSupabase(true,[tabla,'caja','facturas','inventario_bicicletas'].filter((x,i,a)=>a.indexOf(x)===i));
   if(afterDelete==='conceptos')renderListasConceptosModal();
   if(afterDelete==='proveedores'){renderListaProvModal();actualizarSelectProveedores();renderCompras();}
@@ -9649,6 +9747,7 @@ function mmArmarSelect(s,c){
  s.innerHTML=''; /* se arma de cero: no arrastra un medio que ya no corresponde (ej.: una tarjeta al pasar a Salida) */
  if(typeof FIN!=='undefined'&&FIN.medios&&FIN.medios.length)finRehacerSelect(s);
  else if(base)s.innerHTML=base.innerHTML;
+ if(c.excluir)[...s.options].forEach(o=>{if(c.excluir.includes(o.value))o.remove()});
 }
 function mmAgregar(pfx){
  const c=MM.cfg[pfx],box=document.getElementById('mmf_'+pfx);if(!c||!box)return;
