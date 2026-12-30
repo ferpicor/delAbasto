@@ -1216,13 +1216,14 @@ html body .item-operativo .small{color:var(--acc-tx)}
    <div class="bg-fuchsia-50 p-3 rounded-lg"><span class="small">Mostrador</span><div id="cMostrador" class="font-bold text-fuchsia-700">$0</div></div>
   </div>
   <div class="grid md:grid-cols-3 lg:grid-cols-6 gap-2 mt-4">
-   <select id="mTipo" onchange="actualizarSelectConceptos()" class="border p-2 rounded-lg"><option>Entrada</option><option>Salida</option></select>
+   <select id="mTipo" onchange="actualizarSelectConceptos();mmTipoCambio()" class="border p-2 rounded-lg"><option>Entrada</option><option>Salida</option></select>
    <select id="mConcepto" class="border p-2 rounded-lg"></select>
-   <select id="mMedio" class="border p-2 rounded-lg"><option>Efectivo</option><option>Transferencia</option><option>Débito</option><option>Crédito</option><option>Mercado Pago</option><option>Otro</option></select>
-   <input id="mMonto" type="number" class="border p-2 rounded-lg" placeholder="Monto">
+   <select id="mMedio" onchange="mmResumenTodos()" class="border p-2 rounded-lg"><option>Efectivo</option><option>Transferencia</option><option>Débito</option><option>Crédito</option><option>Mercado Pago</option><option>Otro</option></select>
+   <input id="mMonto" type="number" oninput="mmResumenTodos()" class="border p-2 rounded-lg" placeholder="Monto">
    <input id="mDescripcion" class="border p-2 rounded-lg" placeholder="Detalle">
    <input id="mCuit" inputmode="numeric" maxlength="11" class="border p-2 rounded-lg" placeholder="CUIT (opcional)">
   </div>
+  <div data-mm="cj" class="mt-2" style="max-width:640px"><div id="mmf_cj" class="space-y-2"></div><button type="button" class="small oper-link" onclick="mmAgregar('cj')">➕ Dividir en otro medio de pago</button><div id="mmr_cj" class="small" style="margin-top:.25rem"></div></div>
   <button onclick="guardarMovimiento()" class="mt-3 bg-emerald-600 text-white px-4 py-2 rounded-lg">➕ Agregar movimiento</button>
  </div>
  <div class="card p-4 overflow-x-auto"><div class="flex flex-wrap gap-2 justify-between mb-3"><h3 class="font-semibold">Movimientos</h3><div class="flex gap-2"><input id="fCaja" oninput="renderCaja()" class="border p-2 rounded-lg text-sm" placeholder="Buscar"><select id="ftCaja" onchange="renderCaja()" class="border p-2 rounded-lg text-sm"><option>Todos</option><option>Entrada</option><option>Salida</option></select></div></div>
@@ -2000,6 +2001,9 @@ function activarRealtime(){
  canal.subscribe(status=>{if(status==='SUBSCRIBED')syncStatus('☁️ Sincronizado',true)});
 }
 async function dbInsert(tabla,payload){const {data,error}=await supabaseClient.from(tabla).insert(payload).select().single();if(error)throw error;return data}
+const MM={cfg:{}}; /* pagos con más de un medio: ver más abajo (mmBloque) */
+/* Varias filas en una sola operación: la base las guarda todas o ninguna. */
+async function dbInsertMany(tabla,filas){const {data,error}=await supabaseClient.from(tabla).insert(filas).select();if(error)throw error;return data||[]}
 async function dbUpdate(tabla,id,payload){
  const {data,error}=await supabaseClient.from(tabla).update(payload).eq('id',id).select('id');
  if(error)throw error;
@@ -2328,12 +2332,25 @@ async function agregarMovInterno(tipo,concepto,medio,monto,descripcion,origenTip
  if(clienteId!=null)payload.cliente_id=String(clienteId);
  return dbInsert('caja',payload);
 }
+/* Caja: el movimiento puede repartirse en varios medios (ej.: el cliente paga una parte en efectivo y otra por transferencia).
+   Cada medio es un movimiento propio —así cada uno tiene su cuenta, comisión y fecha de acreditación— y se guardan todos juntos. */
+MM.cfg.cj={base:'mMedio',kind:()=>document.getElementById('mTipo')?.value==='Salida'?'egr':'ing',
+ total:()=>{const v=document.getElementById('mMonto')?.value;return v===''||v==null?null:Number(v)},
+ aviso:()=>document.getElementById('mTipo')?.value==='Entrada'?'Se cargan como movimientos separados. Si hay que facturar el total en un solo comprobante, cargalo como venta (admite varios medios).':''};
+function mmTipoCambio(){setTimeout(()=>mmRearmar('cj'),0)}
 async function guardarMovimiento(){
- const m=+mMonto.value;if(m<=0)return alert('Monto inválido.');
+ const m=+mMonto.value;if(!(m>0))return alert('Monto inválido.');
  const cuit=(document.getElementById('mCuit')?.value||'').replace(/\D/g,'');
  if(cuit && cuit.length!==11)return alert('El CUIT debe tener 11 dígitos.');
+ const dv=mmDividir('cj',m);if(dv.error)return alert(dv.error);
  const payload={tipo:mTipo.value,categoria:mConcepto.value,concepto:mConcepto.value,medio_pago:mMedio.value,monto:m,descripcion:mDescripcion.value.trim(),fecha:fechaHoraLocal(),cuit:cuit||null};
- try{await dbInsert('caja',payload);mMonto.value='';mDescripcion.value='';if(document.getElementById('mCuit'))mCuit.value='';await cargarSupabase(true)}catch(e){alert('No se pudo guardar el movimiento: '+e.message)}
+ try{
+  if(!dv.partes.length)await dbInsert('caja',payload);
+  else{
+   const partes=[{medio:mMedio.value,monto:dv.principal},...dv.partes],n=partes.length;
+   await dbInsertMany('caja',partes.map((x,i)=>({...payload,medio_pago:x.medio,monto:x.monto,descripcion:(payload.descripcion?payload.descripcion+' · ':'')+'pago dividido '+(i+1)+'/'+n})));
+  }
+  mMonto.value='';mDescripcion.value='';if(document.getElementById('mCuit'))mCuit.value='';mmLimpiar('cj');await cargarSupabase(true)}catch(e){alert('No se pudo guardar el movimiento: '+e.message)}
 }
 function abrirMovimiento(){tab('caja');setTimeout(()=>mMonto.focus(),100)}
 function movVinculado(m){return m&&(m.origenTipo==='venta'||m.origenTipo==='taller')}
@@ -2423,7 +2440,7 @@ function renderCaja(){
   const btnBorrar=m.origenTipo==='sueldo'?(puede('gastos')?`<button onclick="sueldoIr('${m.origenId}')" class="bg-slate-700 text-white btn-ic" title="Se corrige o anula desde Gastos → Personal">👥</button>`:''):vinc
    ?(puede('anular')&&m.origenRol?`<button onclick="anularMovimiento('${m.id}')" class="bg-rose-50 text-rose-700 btn-ic" title="Anular cobro y devolver el saldo al origen">↩️</button>`:'')
    :`<button type="button" data-delete-table="caja" data-delete-id="${m.id}" class="bg-rose-50 text-rose-700 btn-ic delete-btn" title="Eliminar">🗑️</button>`;
-  const origen=m.origenTipo==='sueldo'?'<br><span class="small text-slate-500">👥 Pago al personal</span>':vinc?`<br><span class="small text-slate-500">${m.origenTipo==='venta'?'🛒 Venta':'🔧 OT'}${m.origenRol==='sena'?' · seña':m.origenRol==='ajuste_sena'?' · ajuste de seña':m.origenRol==='cobro'?' · cobro':''}</span>`:'';
+  const origen=m.origenTipo==='sueldo'?'<br><span class="small text-slate-500">👥 Pago al personal</span>':(m.origenTipo==='gasto'||m.origenTipo==='retiro')?'<br><span class="small text-slate-500">🔀 Parte de un pago dividido · Gastos</span>':vinc?`<br><span class="small text-slate-500">${m.origenTipo==='venta'?'🛒 Venta':'🔧 OT'}${m.origenRol==='sena'?' · seña':m.origenRol==='ajuste_sena'?' · ajuste de seña':m.origenRol==='cobro'?' · cobro':''}</span>`:'';
   return `<tr class="border-b"><td class="p-2 small">${fecha(m.fecha)}</td><td class="p-2 ${m.tipo==='Entrada'?'text-emerald-600':'text-rose-600'} font-semibold">${esc(m.tipo)}</td><td class="p-2">${esc(m.concepto)}</td><td class="p-2">${esc(m.medio)}${finCeldaCuenta(m)}</td><td class="p-2">${esc(m.descripcion)}${m.cuit?`<br><span class="small font-mono text-slate-500">CUIT: ${esc(m.cuit)}</span>`:""}${origen}</td><td class="p-2 font-bold">${money(m.monto)}</td><td class="p-2 small">${estado}</td><td class="p-2 acc-cell">${btnEditar}${btnFact}${btnBorrar}</td></tr>`}).join('')||'<tr><td colspan="8" class="p-4 text-center">Sin movimientos en este período.</td></tr>';
  try{finRender()}catch(e){console.error(e)}
  window.novaCajaBar&&novaCajaBar()
@@ -3950,7 +3967,7 @@ saIniciar();
 var FIN={cuentas:[],medios:[],saldos:[],transf:[],ajustes:[],error:'',cargado:false};
 const FIN_LEGACY=['Efectivo','Transferencia','Débito','Crédito','Mercado Pago','Crédito proveedor','Otro','Débito automático','Tarjeta','Cheque'];
 const FIN_EXTRAS=['Débito automático','Tarjeta','Cheque','Crédito proveedor'];
-const FIN_EGRESO_IDS=['pMedio','ppRcMedio','gpMedio','rtMedio'];
+const FIN_EGRESO_IDS=['pMedio','ppRcMedio','gpMedio','rtMedio','gPagMedio','fcMedio'];
 function finMedioTipo(n){
  const m=FIN.medios.find(x=>x.nombre===n);if(m)return m.tipo;
  return ({'Efectivo':'Efectivo','Transferencia':'Transferencia','Débito':'Débito','Crédito':'Crédito','Mercado Pago':'Billetera'})[n]||'Otro';
@@ -4915,8 +4932,9 @@ async function factLeerQR(canvas){
   if(usarZ){const r=await window.ZXingWASM.readBarcodes(img,{formats:['QRCode'],tryHarder:true,tryRotate:true,tryInvert:true,tryDownscale:true,maxNumberOfSymbols:1});return r&&r.length?r[0].text:null}
   const q=window.jsQR(img.data,img.width,img.height,{inversionAttempts:'attemptBoth'});return q?q.data:null};
  const rects=[[0,0,1,1],[0,.5,1,.5],[0,.5,.5,.5],[.5,.5,.5,.5],[0,0,1,.5],[0,0,.5,.5],[.5,0,.5,.5]];
- for(const esc of [1,2]){for(const r of rects){
+ for(const esc of [1,2,3]){for(const r of rects){
   if(esc===2&&r[2]*W>1600)continue;
+  if(esc===3&&r[2]*W>800)continue; /* ampliar 3x solo sirve en fotos de poca resolución (ej. las que pasan por WhatsApp) */
   const t=await leer(zona(r[0],r[1],r[2],r[3],esc));
   if(t){const j=factParseQR(t);if(j)return j}
  }}
@@ -5062,19 +5080,46 @@ async function factAgregar(files){
  if(FACT.procesando)return;FACT.procesando=true;
  try{for(const it of FACT.cola.filter(x=>x.estado==='leyendo'))await factProcesar(it)}finally{FACT.procesando=false;factOcrCerrar()}
 }
+function factAplicarQR(it,q){
+ const f=it.f;it.origen='qr';it.qr=q;
+ if(FACT_NC[String(q.tipoCmp)]){it.nc=true}
+ f.tipo=FACT_TIPOS[String(q.tipoCmp)]||'otro';
+ f.fecha=String(q.fecha||f.fecha).slice(0,10);f.total=String(q.importe);
+ f.cae=String(q.codAut||'');f.cuitEmisor=String(q.cuit||'');f.cuitReceptor=String(q.nroDocRec||'');
+ f.comprobante=factComprobanteTxt(f.tipo==='otro'?'':f.tipo,q.ptoVta,q.nroCmp);
+ if(q.moneda&&q.moneda!=='PES')it.avisos.push({t:'err',m:'La factura está en moneda extranjera ('+q.moneda+'). Todavía no se puede cargar así: registrala a mano en pesos.'});
+}
+/* Foto (o PDF) extra solo para leer el QR: cuando la foto de la hoja entera deja el QR muy chico.
+   El archivo original queda como comprobante; esta segunda imagen no se guarda. */
+async function factQRExtra(id,files){
+ const file=files&&files[0];if(!file)return;
+ const it=factGuardarCampos(id);if(!it||it.estado!=='listo')return;
+ const esPdf=/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name),esImg=/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic)$/i.test(file.name);
+ if(!esPdf&&!esImg)return alert('Elegí una foto o un PDF.');
+ it.estado='leyendo';it.prog='Buscando el QR en la imagen…';factRenderCard(id);
+ let q=null,err='';
+ try{const r=esPdf?await factLeerPDF(file):await factLeerFoto(file);q=r.qr;if(r.urlPropia&&r.thumb){try{URL.revokeObjectURL(r.thumb)}catch(_){}}}catch(e){err=String(e&&e.message||e)}
+ it.estado='listo';it.prog='';
+ it.avisos=it.avisos.filter(a=>!a.qrOtra);
+ if(!q){
+  it.avisos.push({t:'warn',qrOtra:1,m:err?('No pude abrir esa imagen: '+err):'Tampoco se pudo leer el QR en esa imagen. Acercate más: el QR tiene que ocupar buena parte de la foto, bien plano, con luz y enfocado.'});
+  factRenderCard(id);return;
+ }
+ const f=it.f,provAntes=f.provId;
+ it.avisos=it.avisos.filter(a=>!a.qrfalta);
+ factAplicarQR(it,q);
+ f.producto=f.comprobante?(f.tipo==='X'?'Comprobante ':'Factura ')+f.comprobante:'';
+ factResolverProveedor(it);
+ if(!f.provId&&provAntes&&provAntes!=='__nuevo__'){f.provId=provAntes}
+ factChequear(it);factRenderCard(id);
+ if(f.cuitEmisor&&!f.provId)factBuscarNombreARCA(it);
+}
 async function factProcesar(it){
  try{
   const r=it.esPdf?await factLeerPDF(it.file):await factLeerFoto(it.file);
   it.thumb=r.thumb||'';it.paginas=r.paginas;
   const f=it.f;let txt=r.texto||'';
-  if(r.qr){
-   const q=r.qr;it.origen='qr';it.qr=q;
-   if(FACT_NC[String(q.tipoCmp)]){it.nc=true}
-   f.tipo=FACT_TIPOS[String(q.tipoCmp)]||'otro';
-   f.fecha=String(q.fecha||f.fecha).slice(0,10);f.total=String(q.importe);
-   f.cae=String(q.codAut||'');f.cuitEmisor=String(q.cuit||'');f.cuitReceptor=String(q.nroDocRec||'');
-   f.comprobante=factComprobanteTxt(f.tipo==='otro'?'':f.tipo,q.ptoVta,q.nroCmp);
-   if(q.moneda&&q.moneda!=='PES')it.avisos.push({t:'err',m:'La factura está en moneda extranjera ('+q.moneda+'). Todavía no se puede cargar así: registrala a mano en pesos.'});
+  if(r.qr){factAplicarQR(it,r.qr)
   }else if(!it.esPdf&&r.canvas){
    try{
     it.prog='Leyendo el texto de la foto…';factRenderCard(it.id);
@@ -5099,7 +5144,7 @@ async function factProcesar(it){
     const emisor=(d.cuits||[]).find(c=>!factMisCuits().includes(c));if(emisor)f.cuitEmisor=emisor;
     it.avisos.push({t:'warn',m:'No encontré el QR de ARCA en este PDF: leí los datos del texto. Revisá bien número, fecha y total.'})}
   }
-  if(it.origen==='manual')it.avisos.push({t:'info',m:it.esPdf?'No pude leer este PDF automáticamente. Completá los datos mirando el documento.':'No pude leer el QR de esta foto (si está borroso o chico no se lee). Completá los datos mirando la imagen; si la sacás de nuevo más cerca y plana, puede leerse.'});
+  if(it.origen==='manual')it.avisos.push({t:'info',qrfalta:1,m:it.esPdf?'No pude leer este PDF automáticamente. Completá los datos mirando el documento.':'No pude leer el QR de esta foto (si está borroso o chico no se lee). Completá los datos mirando la imagen.'});
   if(it.origen!=='manual'&&it.origen!=='remito'){
    const tx=factParseTexto(txt,Number(f.total));
    if(tx.vence)f.vence=tx.vence;else if(tx.plazo)f.vence=factSumarDias(f.fecha,tx.plazo);
@@ -5149,7 +5194,7 @@ function factAbrir(){
  if(!puede('compras'))return alert('Tu usuario no puede cargar compras.');
  if(!FIN2.ok)return alert('Para cargar facturas falta correr migracion_finanzas_f2.sql en Supabase.');
  abrirModal('📥 Cargar facturas',`<div class="space-y-3">
-  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT; los remitos "no válidos como factura" se leen por el texto de la foto (tarda unos segundos). Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
+  <div class="small text-slate-500">Elegí uno o varios archivos (PDF o foto). Se leen en tu navegador: el QR de ARCA da número, fecha, importe, CAE y CUIT (en una foto, el QR tiene que verse grande: si no se lee, podés sumar una foto solo del QR); los remitos "no válidos como factura" se leen por el texto de la foto (tarda unos segundos). Un PDF = una factura. Antes de registrar vas a ver todo para confirmar.</div>
   <label class="block border-2 border-dashed rounded-lg p-4 text-center cursor-pointer" ondragover="event.preventDefault()" ondrop="event.preventDefault();factAgregar(event.dataTransfer.files)" style="border-color:#475569"><input type="file" accept="application/pdf,image/*" multiple class="hidden" onchange="factAgregar(this.files);this.value=''"><b>📎 Tocá para elegir archivos</b><div class="small text-slate-500">o arrastralos acá</div></label>
   <div id="factLista" class="space-y-3"></div></div>`);
  factRenderLista();
@@ -5176,9 +5221,10 @@ function factCardHTML(it){
   <div class="grid grid-cols-2 gap-2"><div><label class="small text-slate-500">Neto (opcional)</label><input id="fc${n}_neto" type="number" step="0.01" class="border p-2 rounded w-full" value="${esc(f.neto)}"></div><div><label class="small text-slate-500">IVA (opcional)</label><input id="fc${n}_iva" type="number" step="0.01" class="border p-2 rounded w-full" value="${esc(f.iva)}"></div></div>
   <div><label class="small text-slate-500">Detalle</label><input id="fc${n}_prod" class="border p-2 rounded w-full" value="${esc(f.producto)}" placeholder="Ej: Factura A 00003-00016254"></div>
  </div>`;
- const av=it.avisos.map(factAvisoHTML).join('');
+ const av=it.avisos.filter(a=>!a.qrfalta).map(factAvisoHTML).join('');
+ const sinLeer=it.origen==='manual'?`<div class="rounded-lg p-3 small" style="background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.35)"><b style="color:#fbbf24">⚠️ No pude leer los datos de ${it.esPdf?'este PDF':'esta foto'}.</b> ${it.esPdf?'No tiene el QR de ARCA ni texto que se pueda leer.':'El número, la fecha, el total y el CUIT salen del <b>QR de ARCA</b> y en la foto quedó muy chico o borroso (con la hoja entera en la foto el QR no llega a leerse).'}<div class="mt-1">${it.esPdf?'':'📄 <b>Lo mejor:</b> pedile el PDF de la factura al proveedor: se lee solo.<br>'}📷 O sacá una foto <b>solo del cuadrito del QR</b> (abajo a la izquierda), de cerca, plana y con buena luz, y sumala acá. La foto de la hoja queda guardada como comprobante.</div><label class="inline-block mt-2 cursor-pointer text-xs px-3 py-2 rounded-lg bg-slate-100 text-slate-700" style="font-weight:600">📷 Sumar foto del QR<input type="file" accept="image/*,application/pdf" class="hidden" onchange="factQRExtra(${n},this.files);this.value=''"></label></div>`:'';
  const bloqueado=it.avisos.some(a=>a.t==='err');
- return `<div class="border rounded-lg p-3 space-y-3">${cab}<div class="${(it.origen==='manual'||it.origen==='remito')&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">✅ Registrar compra (queda pendiente de pago)</button></div>`;
+ return `<div class="border rounded-lg p-3 space-y-3">${cab}${sinLeer}<div class="${(it.origen==='manual'||it.origen==='remito')&&it.thumb?'grid md:grid-cols-2 gap-3':'space-y-3'}">${prev}${form}</div>${av}<button type="button" id="fc${n}_btn" onclick="factRegistrar(${n})" ${bloqueado?'disabled':''} class="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold w-full ${bloqueado?'opacity-50':''}">✅ Registrar compra (queda pendiente de pago)</button></div>`;
 }
 function factGuardarCampos(id){
  const it=FACT.cola.find(x=>x.id===id);if(!it)return null;const g=k=>document.getElementById(`fc${id}_${k}`),f=it.f;
@@ -9141,7 +9187,7 @@ function gastoEditar(id){
   <label class="flex items-center gap-2 text-sm"><input id="gFijo" type="checkbox" ${g?.fijo?'checked':''}> El monto es siempre el mismo (se copia al mes siguiente)</label>
   <label class="flex items-center gap-2 text-sm"><input id="gNoFijo" type="checkbox" ${g?.noFijo?'checked':''}> No contar como gasto fijo mensual</label>
   <div><label class="small">Notas</label><textarea id="gNotas" rows="2" class="border p-2 rounded w-full">${esc(g?.notas||'')}</textarea></div>
-  ${pag?`<div class="grid grid-cols-3 gap-2"><div><label class="small">Pagado el</label><input id="gPagFecha" type="date" class="border p-2 rounded w-full" value="${g.pagadoFecha||hoy}"></div><div><label class="small">Importe pagado</label><input id="gPagMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${g.montoPagado??g.monto??''}"></div><div><label class="small">Medio</label><select id="gPagMedio" class="border p-2 rounded w-full">${GASTO_MEDIOS.map(x=>`<option ${x===g.medio?'selected':''}>${x}</option>`).join('')}</select></div></div>`:''}
+  ${pag?`<div class="grid grid-cols-3 gap-2"><div><label class="small">Pagado el</label><input id="gPagFecha" type="date" class="border p-2 rounded w-full" value="${g.pagadoFecha||hoy}"></div><div><label class="small">Importe pagado</label><input id="gPagMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${g.montoPagado??g.monto??''}"></div><div><label class="small">Medio</label><select id="gPagMedio" class="border p-2 rounded w-full">${(g.medio&&!GASTO_MEDIOS.includes(g.medio)?GASTO_MEDIOS.concat([g.medio]):GASTO_MEDIOS).map(x=>`<option ${x===g.medio?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>`:''}
   <div class="grid grid-cols-${g?(pag?3:2):1} gap-2"><button onclick="gastoGuardar('${g?g.id:''}')" class="bg-blue-600 px-4 py-2 rounded font-semibold">Guardar</button>${g&&pag?`<button onclick="gastoReabrir('${g.id}')" class="border px-4 py-2 rounded font-semibold">↩ Volver a pendiente</button>`:''}${g?`<button onclick="gastoEliminar('${g.id}')" class="bg-rose-700 px-4 py-2 rounded font-semibold">🗑️ Eliminar</button>`:''}</div>
   ${g&&g.frec!=='unica'&&!pag?'<p class="small">Para que deje de repetirse, cambiá "Se repite" a "Una sola vez".</p>':''}</div>`);
 }
@@ -9171,17 +9217,19 @@ async function gastoEliminar(id){
 }
 async function gastoReabrir(id){
  const g=(state.gastos||[]).find(x=>String(x.id)===String(id));let borrar=false;
- if(g?.cajaId)borrar=confirm('Este pago tenía un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejarlo en Caja.');
- try{if(borrar){try{await dbDelete('caja',g.cajaId)}catch(e){throw new Error('No se pudo borrar el movimiento de Caja ('+e.message+'). No se hizo ningún cambio en el registro.')}}
+ const cajaIds=g?mmCajaIds('gasto',g.id,g.cajaId):[];
+ if(cajaIds.length)borrar=confirm(cajaIds.length>1?`Este pago tenía ${cajaIds.length} movimientos en Caja (uno por cada medio).\n\nAceptar = borrar también esos movimientos.\nCancelar = dejarlos en Caja.`:'Este pago tenía un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejarlo en Caja.');
+ try{if(borrar){for(const cid of cajaIds){try{await dbDelete('caja',cid)}catch(e){throw new Error('No se pudo borrar un movimiento de Caja ('+e.message+').'+(cajaIds.length>1?' Revisá Caja: puede que se haya borrado solo una parte.':' No se hizo ningún cambio en el registro.'))}}}
   await dbUpdate('gastos',id,{estado:'pendiente',pagado_fecha:null,monto_pagado:null,medio:null,caja_id:(borrar||!g?.cajaId)?null:g.cajaId});cerrarModal();await gastosCargar();if(borrar)try{await cargarSupabase(true,['caja'])}catch(_){}}catch(e){alert('No se pudo reabrir: '+e.message)}
 }
 function gastoPagar(id){
  const g=(state.gastos||[]).find(x=>String(x.id)===String(id));if(!g)return;
  const sig=gastoSiguiente(g);
  abrirModal('✅ Registrar pago',`<div class="space-y-3"><div><b>${gastoIcono(g.tipo)} ${esc(g.nombre)}</b><div class="small">${esc(gastoVentanaTxt(g))}</div></div>
-  <div class="grid grid-cols-3 gap-2"><div><label class="small">Importe pagado</label><input id="gpMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${g.monto??g.montoEst??''}" placeholder="$"></div>
+  <div class="grid grid-cols-3 gap-2"><div><label class="small">Importe pagado</label><input id="gpMonto" inputmode="decimal" oninput="mmResumenTodos()" class="border p-2 rounded w-full" value="${g.monto??g.montoEst??''}" placeholder="$"></div>
   <div><label class="small">Fecha de pago</label><input id="gpFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div>
-  <div><label class="small">Medio</label><select id="gpMedio" class="border p-2 rounded w-full">${GASTO_MEDIOS.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
+  <div><label class="small">Medio</label><select id="gpMedio" onchange="mmResumenTodos()" class="border p-2 rounded w-full">${GASTO_MEDIOS.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
+  ${mmBloque('gp',{base:'gpMedio',kind:()=>'egr',total:()=>gNumInput(document.getElementById('gpMonto')?.value)})}
   <label class="flex items-center gap-2 text-sm"><input id="gpCaja" type="checkbox" checked> 📒 Registrar la salida en Caja</label>
   ${sig?`<p class="small">Se va a crear el próximo: ${esc(gastoVentanaTxt({desde:sig.fecha_desde,hasta:sig.fecha_hasta}))}${sig.monto==null?' (monto a confirmar)':''}.</p>`:''}
   <button onclick="gastoConfirmarPago('${g.id}')" class="bg-emerald-700 px-4 py-2 rounded w-full font-semibold">Confirmar pago</button></div>`);
@@ -9190,10 +9238,20 @@ async function gastoConfirmarPago(id){
  const g=(state.gastos||[]).find(x=>String(x.id)===String(id));if(!g)return;
  const m=gNumInput(document.getElementById('gpMonto').value);if(m===null||m<=0)return alert('Ingresá el importe pagado.');
  const fecha=document.getElementById('gpFecha').value||fechaLocalHoy(),medio=document.getElementById('gpMedio').value;
+ const dv=mmDividir('gp',m);if(dv.error)return alert(dv.error);
  try{
-  const o={estado:'pagado',monto:m,monto_pagado:m,pagado_fecha:fecha,medio};
-  if(document.getElementById('gpCaja')?.checked)o.caja_id=await gastoCaja('Salida','Gastos - '+g.tipo,medio,m,fecha,g.nombre);
-  await dbUpdate('gastos',g.id,o);
+  const o={estado:'pagado',monto:m,monto_pagado:m,pagado_fecha:fecha,medio:dv.partes.length?[medio,...dv.partes.map(x=>x.medio)].join(' + '):medio};
+  let cajaIds=[];
+  if(document.getElementById('gpCaja')?.checked){
+   if(dv.partes.length){cajaIds=await gastoCajaVarias('Salida','Gastos - '+g.tipo,[{medio,monto:dv.principal},...dv.partes],fecha,g.nombre,'gasto',g.id);o.caja_id=cajaIds[0]}
+   else o.caja_id=await gastoCaja('Salida','Gastos - '+g.tipo,medio,m,fecha,g.nombre);
+  }
+  try{await dbUpdate('gastos',g.id,o)}
+  catch(e){
+   if(!dv.partes.length)throw e;
+   /* si la tabla no acepta un medio compuesto, se guarda solo el principal; si igual falla, se deshacen los movimientos de Caja */
+   try{o.medio=medio;await dbUpdate('gastos',g.id,o)}catch(e2){for(const cid of cajaIds){try{await dbDelete('caja',cid)}catch(_){}}throw e2}
+  }
   const sig=gastoSiguiente(g);
   if(sig&&!(state.gastos||[]).some(x=>x.id!==g.id&&x.estado!=='pagado'&&(x.serie||x.id)===sig.serie_id&&x.desde===sig.fecha_desde))await dbInsert('gastos',sig);
   cerrarModal();await gastosCargar();
@@ -9331,8 +9389,15 @@ async function chequeConfirmarAccion(id,a){
   await dbUpdate('cheques',c.id,o);cerrarModal();await gastosRefrescarTodo(true)
  }catch(e){alert('No se pudo registrar: '+e.message)}
 }
+function gastoMedioCaja(medio){return {'Débito automático':'Débito','Tarjeta':'Crédito','Cheque':'Otro'}[medio]||medio}
+/* Un mismo pago repartido en varios medios: un movimiento de Caja por cada medio, guardados todos juntos (todo o nada). */
+async function gastoCajaVarias(tipo,concepto,partes,fecha,desc,origenTipo,origenId){
+ const n=partes.length,f=fechaHoraLocal(fecha);
+ const r=await dbInsertMany('caja',partes.map((x,i)=>({tipo,categoria:concepto,concepto,medio_pago:gastoMedioCaja(x.medio),monto:x.monto,descripcion:(desc||'')+(n>1?(desc?' · ':'')+'pago dividido '+(i+1)+'/'+n:''),fecha:f,cuit:null,origen_tipo:origenTipo||null,origen_id:origenId!=null?String(origenId):null})));
+ return r.map(x=>String(x.id)).sort((a,b)=>Number(a)-Number(b));
+}
 async function gastoCaja(tipo,concepto,medio,monto,fecha,desc){
- const mp={'Débito automático':'Débito','Tarjeta':'Crédito','Cheque':'Otro'}[medio]||medio;
+ const mp=gastoMedioCaja(medio);
  const r=await dbInsert('caja',{tipo,categoria:concepto,concepto,medio_pago:mp,monto,descripcion:desc,fecha:fechaHoraLocal(fecha),cuit:null});
  return r&&r.id!=null?String(r.id):null;
 }
@@ -9415,12 +9480,15 @@ async function fijoEliminar(id){if(!confirm('¿Eliminar este gasto fijo?'))retur
 function fijoACaja(id){
  const f=(state.fijos||[]).find(x=>String(x.id)===String(id));if(!f)return;
  abrirModal('📒 Pasar a Caja',`<div class="space-y-3"><div><b>${esc(f.nombre)}</b><div class="small">Registra una salida en Caja. Si ya lo cargaste ahí, no lo repitas.</div></div>
-  <div class="grid grid-cols-3 gap-2"><div><label class="small">Importe</label><input id="fcMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${f.monto}"></div><div><label class="small">Fecha</label><input id="fcFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div><div><label class="small">Medio</label><select id="fcMedio" class="border p-2 rounded w-full">${GASTO_MEDIOS.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
+  <div class="grid grid-cols-3 gap-2"><div><label class="small">Importe</label><input id="fcMonto" inputmode="decimal" oninput="mmResumenTodos()" class="border p-2 rounded w-full" value="${f.monto}"></div><div><label class="small">Fecha</label><input id="fcFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div><div><label class="small">Medio</label><select id="fcMedio" onchange="mmResumenTodos()" class="border p-2 rounded w-full">${GASTO_MEDIOS.map(x=>`<option>${x}</option>`).join('')}</select></div></div>
+  ${mmBloque('fc',{base:'fcMedio',kind:()=>'egr',total:()=>gNumInput(document.getElementById('fcMonto')?.value)})}
   <button onclick="fijoACajaOk('${f.id}')" class="bg-blue-600 px-4 py-2 rounded w-full font-semibold">Registrar salida en Caja</button></div>`);
 }
 async function fijoACajaOk(id){
  const f=(state.fijos||[]).find(x=>String(x.id)===String(id)),m=gNumInput(document.getElementById('fcMonto').value);if(!f)return;if(m===null||m<=0)return alert('Ingresá el importe.');
- try{await gastoCaja('Salida','Gastos fijos - '+(f.categoria||'Otros'),document.getElementById('fcMedio').value,m,document.getElementById('fcFecha').value||fechaLocalHoy(),f.nombre);cerrarModal();try{await cargarSupabase(true,['caja'])}catch(_){}alert('Registrado en Caja.')}
+ const dv=mmDividir('fc',m);if(dv.error)return alert(dv.error);
+ const medioFc=document.getElementById('fcMedio').value,fechaFc=document.getElementById('fcFecha').value||fechaLocalHoy();
+ try{if(dv.partes.length)await gastoCajaVarias('Salida','Gastos fijos - '+(f.categoria||'Otros'),[{medio:medioFc,monto:dv.principal},...dv.partes],fechaFc,f.nombre);else await gastoCaja('Salida','Gastos fijos - '+(f.categoria||'Otros'),medioFc,m,fechaFc,f.nombre);cerrarModal();try{await cargarSupabase(true,['caja'])}catch(_){}alert('Registrado en Caja.')}
  catch(e){alert('No se pudo registrar en Caja: '+e.message)}
 }
 /* ---- Personales ---- */
@@ -9487,9 +9555,10 @@ async function personalGastoGuardar(id){
 }
 async function personalGastoEliminar(id){
  const g=(state.gpers||[]).find(x=>String(x.id)===String(id));if(!g)return;
- let borrar=false;if(g.caja_id)borrar=confirm('Este retiro tiene un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejarlo en Caja.');
+ let borrar=false;const cajaIds=mmCajaIds('retiro',g.id,g.caja_id);
+ if(cajaIds.length)borrar=confirm(cajaIds.length>1?`Este retiro tiene ${cajaIds.length} movimientos en Caja (uno por cada medio).\n\nAceptar = borrar también esos movimientos.\nCancelar = dejarlos en Caja.`:'Este retiro tiene un movimiento en Caja.\n\nAceptar = borrar también ese movimiento.\nCancelar = dejarlo en Caja.');
  else if(!confirm('¿Eliminar este gasto?'))return;
- try{if(borrar){try{await dbDelete('caja',g.caja_id)}catch(e){throw new Error('No se pudo borrar el movimiento de Caja ('+e.message+'). No se hizo ningún cambio en el registro.')}}
+ try{if(borrar){for(const cid of cajaIds){try{await dbDelete('caja',cid)}catch(e){throw new Error('No se pudo borrar un movimiento de Caja ('+e.message+').'+(cajaIds.length>1?' Revisá Caja: puede que se haya borrado solo una parte.':' No se hizo ningún cambio en el registro.'))}}}
   await dbDelete('gastos_personales',id);cerrarModal();await gastosCargarExtra();gastosRender();if(borrar)try{await cargarSupabase(true,['caja'])}catch(_){}}
  catch(e){alert('No se pudo eliminar: '+e.message)}
 }
@@ -9497,18 +9566,97 @@ function retiroCajaModal(){
  if(!(state.personas||[]).length)return personasAdmin();
  abrirModal('🏧 Retiro de Caja',`<div class="space-y-3"><p class="small">Registra una <b>salida en Caja</b> como retiro de socio y la anota en los gastos personales de la persona.</p>
   <div class="grid grid-cols-2 gap-2"><div><label class="small">Quién retira</label><select id="rtPersona" class="border p-2 rounded w-full">${personaOpts(PERS_SEL!=='todas'?PERS_SEL:'')}</select></div><div><label class="small">Fecha</label><input id="rtFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div></div>
-  <div class="grid grid-cols-2 gap-2"><div><label class="small">Monto</label><input id="rtMonto" inputmode="decimal" class="border p-2 rounded w-full"></div><div><label class="small">Medio</label><select id="rtMedio" class="border p-2 rounded w-full"><option>Efectivo</option><option>Transferencia</option></select></div></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small">Monto</label><input id="rtMonto" inputmode="decimal" oninput="mmResumenTodos()" class="border p-2 rounded w-full"></div><div><label class="small">Medio</label><select id="rtMedio" onchange="mmResumenTodos()" class="border p-2 rounded w-full"><option>Efectivo</option><option>Transferencia</option></select></div></div>
+  ${mmBloque('rt',{base:'rtMedio',kind:()=>'egr',total:()=>gNumInput(document.getElementById('rtMonto')?.value)},'➕ Retirar una parte con otro medio')}
   <div><label class="small">Motivo (opcional)</label><input id="rtMotivo" class="border p-2 rounded w-full" placeholder="Ej: gastos de la semana"></div>
   <button onclick="retiroCajaOk()" class="bg-blue-600 px-4 py-2 rounded w-full font-semibold">Registrar retiro</button></div>`);
 }
 async function retiroCajaOk(){
  const m=gNumInput(document.getElementById('rtMonto').value);if(m===null||m<=0)return alert('Ingresá el monto.');
+ const dv=mmDividir('rt',m);if(dv.error)return alert(dv.error);
  const pid=document.getElementById('rtPersona').value,fecha=document.getElementById('rtFecha').value||fechaLocalHoy(),medio=document.getElementById('rtMedio').value,motivo=document.getElementById('rtMotivo').value.trim(),nom=persNombre(pid);
  try{
-  const cajaId=await gastoCaja('Salida','Retiros de socios',medio,m,fecha,'Retiro - '+nom+(motivo?' · '+motivo:''));
-  await dbInsert('gastos_personales',{persona_id:pid,fecha,concepto:'Retiro de Caja'+(motivo?' · '+motivo:''),categoria:'Retiro del negocio',monto:m,medio,es_retiro:true,caja_id:cajaId});
+  const desc='Retiro - '+nom+(motivo?' · '+motivo:''),conc='Retiro de Caja'+(motivo?' · '+motivo:'');
+  if(!dv.partes.length){
+   const cajaId=await gastoCaja('Salida','Retiros de socios',medio,m,fecha,desc);
+   await dbInsert('gastos_personales',{persona_id:pid,fecha,concepto:conc,categoria:'Retiro del negocio',monto:m,medio,es_retiro:true,caja_id:cajaId});
+  }else{
+   /* primero el retiro (para enlazar las partes de Caja con su id); si algo falla se deshace */
+   const medioTxt=[medio,...dv.partes.map(x=>x.medio)].join(' + '),fila={persona_id:pid,fecha,concepto:conc,categoria:'Retiro del negocio',monto:m,medio:medioTxt,es_retiro:true,caja_id:null};
+   let gp;try{gp=await dbInsert('gastos_personales',fila)}catch(e){if(!/constraint|check/i.test(String(e.message)))throw e;fila.medio=medio;gp=await dbInsert('gastos_personales',fila)}
+   let ids=[];
+   try{ids=await gastoCajaVarias('Salida','Retiros de socios',[{medio,monto:dv.principal},...dv.partes],fecha,desc,'retiro',gp.id);await dbUpdate('gastos_personales',gp.id,{caja_id:ids[0]})}
+   catch(e){for(const cid of ids){try{await dbDelete('caja',cid)}catch(_){}}try{await dbDelete('gastos_personales',gp.id)}catch(_){}throw e}
+  }
   cerrarModal();await gastosCargarExtra();gastosRender();try{await cargarSupabase(true,['caja'])}catch(_){}
  }catch(e){alert('No se pudo registrar el retiro: '+e.message)}
+}
+/* ───────── Pagos con más de un medio (jornales, gastos, retiros y Caja) ─────────
+   El total no cambia: se elige el medio principal y se separan partes que van por otros medios.
+   Cada parte queda como su propio movimiento de Caja, con su cuenta, comisión y acreditación. */
+function mmBloque(pfx,cfg,etq){
+ MM.cfg[pfx]=cfg;
+ return `<div data-mm="${pfx}"><div id="mmf_${pfx}" class="space-y-2"></div><button type="button" class="small oper-link" onclick="mmAgregar('${pfx}')">${etq||'➕ Pagar una parte con otro medio'}</button><div id="mmr_${pfx}" class="small" style="margin-top:.25rem"></div></div>`;
+}
+function mmArmarSelect(s,c){
+ const base=document.getElementById(c.base),kind=c.kind();
+ s.dataset.finKind=kind;if(base&&base.dataset.finExtra)s.dataset.finExtra=base.dataset.finExtra;
+ s.innerHTML=''; /* se arma de cero: no arrastra un medio que ya no corresponde (ej.: una tarjeta al pasar a Salida) */
+ if(typeof FIN!=='undefined'&&FIN.medios&&FIN.medios.length)finRehacerSelect(s);
+ else if(base)s.innerHTML=base.innerHTML;
+}
+function mmAgregar(pfx){
+ const c=MM.cfg[pfx],box=document.getElementById('mmf_'+pfx);if(!c||!box)return;
+ const d=document.createElement('div');d.className='mm-fila';d.style.cssText='display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr) auto;gap:.5rem;align-items:center';
+ d.innerHTML=`<select class="border p-2 rounded w-full" onchange="mmResumen('${pfx}')"></select><input data-mm-monto inputmode="decimal" class="border p-2 rounded w-full" placeholder="Monto" oninput="mmResumen('${pfx}')"><button type="button" class="small oper-link" title="Quitar" onclick="mmQuitar(this,'${pfx}')">✖</button>`;
+ box.appendChild(d);
+ const sel=d.querySelector('select'),base=document.getElementById(c.base);
+ mmArmarSelect(sel,c);
+ const otro=[...sel.options].find(o=>o.value&&o.value!==(base?base.value:''));if(otro)sel.value=otro.value;
+ mmResumen(pfx);d.querySelector('input').focus();
+}
+function mmQuitar(btn,pfx){btn.parentNode.remove();mmResumen(pfx)}
+function mmLimpiar(pfx){const b=document.getElementById('mmf_'+pfx);if(b)b.innerHTML='';mmResumen(pfx)}
+function mmPartes(pfx){
+ const out=[];let error=null;
+ document.querySelectorAll('#mmf_'+pfx+' .mm-fila').forEach(f=>{
+  const txt=f.querySelector('[data-mm-monto]').value;if(String(txt).trim()==='')return;
+  const m=gNumInput(txt);
+  if(m===null||m<=0){error='Revisá el monto de las partes con otro medio.';return}
+  out.push({medio:f.querySelector('select').value,monto:redondear2(m)});
+ });
+ return {partes:out,error};
+}
+/* Devuelve {principal, partes[], error}. principal = total − partes (lo que sale por el medio principal). */
+function mmDividir(pfx,total){
+ const c=MM.cfg[pfx],r=mmPartes(pfx);
+ if(r.error)return {error:r.error};
+ if(!r.partes.length)return {principal:redondear2(total),partes:[]};
+ const base=document.getElementById(c.base),mp=base?base.value:'';
+ const vistos=new Set([mp]);
+ for(const p of r.partes){if(vistos.has(p.medio))return {error:'Elegiste dos veces el mismo medio ('+p.medio+'): sumá los montos en una sola línea.'};vistos.add(p.medio)}
+ const suma=redondear2(r.partes.reduce((a,p)=>a+p.monto,0)),principal=redondear2(total-suma);
+ if(principal<=0)return {error:'Las partes con otro medio ('+money(suma)+') tienen que ser menores al total ('+money(total)+'). Si todo va por otro medio, cambiá el medio principal.'};
+ return {principal,partes:r.partes,suma};
+}
+function mmResumen(pfx){
+ const c=MM.cfg[pfx],el=document.getElementById('mmr_'+pfx);if(!c||!el)return;
+ if(!document.querySelector('#mmf_'+pfx+' .mm-fila')){el.innerHTML='';return}
+ const rojo=t=>`<span style="color:#fb7185">${esc(t)}</span>`,r=mmPartes(pfx);
+ if(r.error){el.innerHTML=rojo(r.error);return}
+ if(!r.partes.length){el.innerHTML='<span class="text-slate-400">Poné el monto de la parte y elegí el medio.</span>';return}
+ const total=c.total();if(total===null||!(total>0)){el.innerHTML=rojo('Poné primero el monto total.');return}
+ const dv=mmDividir(pfx,total);if(dv.error){el.innerHTML=rojo(dv.error);return}
+ const base=document.getElementById(c.base),mp=base?base.value:'';
+ el.innerHTML=`Total ${money(total)} = <b>${money(dv.principal)}</b> en ${esc(mp)} + `+dv.partes.map(p=>`<b>${money(p.monto)}</b> en ${esc(p.medio)}`).join(' + ')+(c.aviso?`<div class="text-slate-400" style="margin-top:.2rem">${c.aviso()}</div>`:'');
+}
+function mmResumenTodos(){Object.keys(MM.cfg).forEach(k=>{if(document.getElementById('mmr_'+k))mmResumen(k)})}
+function mmRearmar(pfx){const c=MM.cfg[pfx];if(!c)return;const base=document.getElementById(c.base);document.querySelectorAll('#mmf_'+pfx+' select').forEach(s=>{const cur=s.value;mmArmarSelect(s,c);if([...s.options].some(o=>o.value===cur))s.value=cur;else{const otro=[...s.options].find(o=>o.value&&o.value!==(base?base.value:''));if(otro)s.value=otro.value}});mmResumen(pfx)}
+/* Ids de los movimientos de Caja que salieron de un mismo pago: el que guarda el registro + las partes enlazadas por origen. */
+function mmCajaIds(origenTipo,origenId,cajaId){
+ const ids=[];if(cajaId)ids.push(String(cajaId));
+ (state.movimientos||[]).forEach(m=>{if(m.origenTipo===origenTipo&&String(m.origenId)===String(origenId)&&!ids.includes(String(m.id)))ids.push(String(m.id))});
+ return ids;
 }
 /* ───────── Personal: jornales por persona (solo Dueño). Cada pago sale de Caja ───────── */
 let SUE_MES=null,SUE_SEL='todas';
@@ -9526,18 +9674,21 @@ function sueldosRender(){
  const base=SUE_MES||(SUE_MES=new Date(new Date().getFullYear(),new Date().getMonth(),1)),mm=gISO(base).slice(0,7),hoy=fechaLocalHoy();
  const emps=state.empleados||[],pagos=state.empPagos||[],suma=l=>l.reduce((a,p)=>a+(Number(p.monto)||0),0);
  const delMes=pagos.filter(p=>String(p.fecha).slice(0,7)===mm);
+ /* Un pago repartido en varios medios son varias filas: para contar y promediar se juntan por persona y día. */
+ const grp=l=>{const m=new Map();l.forEach(p=>{const k=p.empleado_id+'|'+String(p.fecha).slice(0,10),g=m.get(k)||{monto:0,dias:0,n:0};g.monto+=Number(p.monto)||0;g.dias+=Number(p.dias)||0;g.n++;m.set(k,g)});return [...m.values()]};
  const lista=delMes.filter(p=>SUE_SEL==='todas'||String(p.empleado_id)===String(SUE_SEL)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||(Number(b.id)-Number(a.id)));
  const mesTxt=base.toLocaleDateString('es-AR',{month:'long',year:'numeric'}),mesCap=mesTxt.charAt(0).toUpperCase()+mesTxt.slice(1);
  const k=(t,v,s)=>`<div class="card p-4"><div class="small">${t}</div><div class="text-2xl font-bold">${v}</div><div class="small">${s}</div></div>`;
  const hoyPag=pagos.filter(p=>String(p.fecha).slice(0,10)===hoy),qty=new Set(delMes.map(p=>String(p.empleado_id))).size,dias=delMes.reduce((a,p)=>a+(Number(p.dias)||0),0);
- document.getElementById('gastosKpis').innerHTML=k('💵 Pagado hoy',money(suma(hoyPag)),`${hoyPag.length} pago${hoyPag.length===1?'':'s'}`)+k('📆 Pagado en '+mesCap,money(suma(delMes)),`${delMes.length} pago${delMes.length===1?'':'s'}`)+k('👥 Personas que cobraron',qty,'en el mes')+k('🗓️ Días pagados',dias%1?dias.toFixed(1):dias,dias>0?`promedio ${money(suma(delMes.filter(p=>Number(p.dias)>0))/dias)} por día`:'cargá los días al pagar');
+ document.getElementById('gastosKpis').innerHTML=k('💵 Pagado hoy',money(suma(hoyPag)),`${grp(hoyPag).length} pago${grp(hoyPag).length===1?'':'s'}`)+k('📆 Pagado en '+mesCap,money(suma(delMes)),`${grp(delMes).length} pago${grp(delMes).length===1?'':'s'}`)+k('👥 Personas que cobraron',qty,'en el mes')+k('🗓️ Días pagados',dias%1?dias.toFixed(1):dias,dias>0?`promedio ${money(grp(delMes).filter(g=>g.dias>0).reduce((a,g)=>a+g.monto,0)/dias)} por día`:'cargá los días al pagar');
  const activos=emps.filter(e=>e.activo!==false||delMes.some(p=>String(p.empleado_id)===String(e.id)));
  const chips=`<button type="button" class="small oper-link ${SUE_SEL==='todas'?'on':''}" onclick="sueSel('todas')">Todas</button>`+activos.map(e=>`<button type="button" class="small oper-link ${String(SUE_SEL)===String(e.id)?'on':''}" onclick="sueSel('${e.id}')">👤 ${esc(e.nombre)}</button>`).join('');
- const tarj=activos.map(e=>{const pp=delMes.filter(p=>String(p.empleado_id)===String(e.id)),t=suma(pp),d=pp.reduce((a,p)=>a+(Number(p.dias)||0),0);return `<div class="card p-4"><div class="small">👤 ${esc(e.nombre)}${e.rol?' · '+esc(e.rol):''}${e.activo===false?' (inactiva)':''}</div><div class="text-2xl font-bold">${money(t)}</div><div class="small">${pp.length} pago${pp.length===1?'':'s'}${d>0?` · ${d%1?d.toFixed(1):d} día${d===1?'':'s'}`:''}</div></div>`}).join('');
- const fila=p=>`<div class="item-operativo border rounded-lg p-3"><div class="flex justify-between gap-3 items-center flex-wrap"><div class="flex-1" style="min-width:200px"><b>👤 ${esc(sueNombre(p.empleado_id))}</b> <span class="pend-chip">${sueDiaTxt(p.fecha)}</span> <span class="pend-chip">${esc(p.medio||'')}</span>${Number(p.dias)>0?` <span class="pend-chip">${Number(p.dias)} día${Number(p.dias)===1?'':'s'}</span>`:''}${Number(p.horas)>0?` <span class="pend-chip">${Number(p.horas)} hs</span>`:''}<div class="small mt-1">${esc(p.detalle||'Sin detalle')}</div></div><div class="flex items-center gap-2"><b class="text-lg">${money(p.monto)}</b><button type="button" onclick="sueldoEditar('${p.id}')" class="bg-blue-600 text-white btn-ic" title="Corregir">✏️</button><button type="button" onclick="sueldoAnular('${p.id}')" class="bg-rose-50 text-rose-700 btn-ic" title="Anular pago">↩️</button></div></div></div>`;
+ const tarj=activos.map(e=>{const pp=delMes.filter(p=>String(p.empleado_id)===String(e.id)),t=suma(pp),d=pp.reduce((a,p)=>a+(Number(p.dias)||0),0);return `<div class="card p-4"><div class="small">👤 ${esc(e.nombre)}${e.rol?' · '+esc(e.rol):''}${e.activo===false?' (inactiva)':''}</div><div class="text-2xl font-bold">${money(t)}</div><div class="small">${grp(pp).length} pago${grp(pp).length===1?'':'s'}${d>0?` · ${d%1?d.toFixed(1):d} día${d===1?'':'s'}`:''}</div></div>`}).join('');
+ const gTot=new Map();delMes.forEach(p=>{const k=p.empleado_id+'|'+String(p.fecha).slice(0,10),g=gTot.get(k)||{n:0,monto:0};g.n++;g.monto+=Number(p.monto)||0;gTot.set(k,g)});
+ const fila=p=>`<div class="item-operativo border rounded-lg p-3"><div class="flex justify-between gap-3 items-center flex-wrap"><div class="flex-1" style="min-width:200px"><b>👤 ${esc(sueNombre(p.empleado_id))}</b> <span class="pend-chip">${sueDiaTxt(p.fecha)}</span> <span class="pend-chip">${esc(p.medio||'')}</span>${(gTot.get(p.empleado_id+'|'+String(p.fecha).slice(0,10))||{n:0}).n>1?` <span class="pend-chip">parte de ${money(gTot.get(p.empleado_id+'|'+String(p.fecha).slice(0,10)).monto)}</span>`:''}${Number(p.dias)>0?` <span class="pend-chip">${Number(p.dias)} día${Number(p.dias)===1?'':'s'}</span>`:''}${Number(p.horas)>0?` <span class="pend-chip">${Number(p.horas)} hs</span>`:''}<div class="small mt-1">${esc(p.detalle||'Sin detalle')}</div></div><div class="flex items-center gap-2"><b class="text-lg">${money(p.monto)}</b><button type="button" onclick="sueldoEditar('${p.id}')" class="bg-blue-600 text-white btn-ic" title="Corregir">✏️</button><button type="button" onclick="sueldoAnular('${p.id}')" class="bg-rose-50 text-rose-700 btn-ic" title="Anular pago">↩️</button></div></div></div>`;
  document.getElementById('gastosCuerpo').innerHTML=`<div class="card p-4 flex flex-wrap gap-2 items-center justify-between"><div class="flex flex-wrap gap-2 items-center"><button type="button" class="small oper-link" onclick="sueMes(-1)">‹</button><b>${mesCap}</b><button type="button" class="small oper-link" onclick="sueMes(1)">›</button></div><div class="flex flex-wrap gap-1 items-center">${chips}<button type="button" class="small oper-link" onclick="sueldoAdmin()">⚙ Administrar personal</button></div></div>`
   +(!emps.length?`<div class="card p-5 text-sm">Primero agregá a las personas que cobran: tocá <b>⚙ Administrar personal</b>.</div>`:`<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${tarj}</div>`)
-  +`<div class="card p-4 space-y-2"><h3 class="font-semibold">Pagos de ${mesCap} <span class="small">(${lista.length} · ${money(suma(lista))})</span></h3>${lista.length?lista.map(fila).join(''):'<div class="text-slate-400 text-sm">No hay pagos en este mes.</div>'}</div>`;
+  +`<div class="card p-4 space-y-2"><h3 class="font-semibold">Pagos de ${mesCap} <span class="small">(${grp(lista).length} · ${money(suma(lista))})</span></h3>${lista.length?lista.map(fila).join(''):'<div class="text-slate-400 text-sm">No hay pagos en este mes.</div>'}</div>`;
 }
 function sueldoAdmin(){
  const l=(state.empleados||[]).map(e=>`<div class="item-operativo border rounded-lg p-3 flex flex-wrap gap-2 items-center justify-between"><div class="flex-1" style="min-width:140px"><b>👤 ${esc(e.nombre)}</b>${e.activo===false?' <span class="pend-chip">inactiva</span>':''}<div class="small">${esc(e.rol||'')}</div></div><button type="button" onclick="sueldoPersonaEditar('${e.id}')" class="bg-blue-600 text-white btn-ic" title="Editar">✏️</button></div>`).join('');
@@ -9563,15 +9714,16 @@ async function sueldoPersonaEliminar(id){
  if(!confirm('¿Eliminar esta persona?'))return;
  try{await dbDelete('empleados',id);await gastosCargarExtra();sueldoAdmin();gastosRender()}catch(e){alert('No se pudo eliminar: '+e.message)}
 }
-function sueldoUltimo(id){const l=(state.empPagos||[]).filter(p=>String(p.empleado_id)===String(id)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||(Number(b.id)-Number(a.id)));return l[0]||null}
+function sueldoUltimo(id){const l=(state.empPagos||[]).filter(p=>String(p.empleado_id)===String(id)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))||(Number(b.id)-Number(a.id)));if(!l[0])return null;const f=String(l[0].fecha).slice(0,10);return {fecha:f,monto:l.filter(p=>String(p.fecha).slice(0,10)===f).reduce((a,p)=>a+(Number(p.monto)||0),0)}}
 function sueldoPagarModal(){
  const act=(state.empleados||[]).filter(e=>e.activo!==false);
  if(!act.length)return sueldoAdmin();
  const filas=act.map(e=>{const u=sueldoUltimo(e.id);return `<div class="border rounded-lg p-2 space-y-1" data-emp="${e.id}"><div class="flex justify-between items-center"><b>👤 ${esc(e.nombre)}</b>${u?`<span class="small">último: ${money(u.monto)}</span>`:''}</div>
-  <div class="grid grid-cols-3 gap-2"><div><label class="small">Monto</label><input data-f="monto" inputmode="decimal" class="border p-2 rounded w-full" placeholder="$ (vacío = no cobró)"></div><div><label class="small">Días</label><input data-f="dias" inputmode="decimal" class="border p-2 rounded w-full" value="1"></div><div><label class="small">Horas</label><input data-f="horas" inputmode="decimal" class="border p-2 rounded w-full" placeholder="opcional"></div></div>
-  <input data-f="detalle" class="border p-2 rounded w-full" placeholder="Trabajo del día (opcional)"></div>`}).join('');
- abrirModal('💵 Pagar jornales',`<div class="space-y-3"><div class="grid grid-cols-2 gap-2"><div><label class="small">Fecha</label><input id="spFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div><div><label class="small">Se paga desde</label><select id="spMedio" class="border p-2 rounded w-full">${sueMedios('Efectivo')}</select></div></div>
-  <p class="small">Completá solo a quienes cobran hoy. Cada pago queda como una salida de Caja (concepto Sueldos).</p>${filas}
+  <div class="grid grid-cols-3 gap-2"><div><label class="small">Monto</label><input data-f="monto" inputmode="decimal" oninput="mmResumenTodos()" class="border p-2 rounded w-full" placeholder="$ (vacío = no cobró)"></div><div><label class="small">Días</label><input data-f="dias" inputmode="decimal" class="border p-2 rounded w-full" value="1"></div><div><label class="small">Horas</label><input data-f="horas" inputmode="decimal" class="border p-2 rounded w-full" placeholder="opcional"></div></div>
+  <input data-f="detalle" class="border p-2 rounded w-full" placeholder="Trabajo del día (opcional)">
+  ${mmBloque('e'+e.id,{base:'spMedio',kind:()=>'egr',total:()=>gNumInput(document.querySelector('#modalBody [data-emp="'+e.id+'"] [data-f="monto"]')?.value)})}</div>`}).join('');
+ abrirModal('💵 Pagar jornales',`<div class="space-y-3"><div class="grid grid-cols-2 gap-2"><div><label class="small">Fecha</label><input id="spFecha" type="date" class="border p-2 rounded w-full" value="${fechaLocalHoy()}"></div><div><label class="small">Se paga desde</label><select id="spMedio" onchange="mmResumenTodos()" class="border p-2 rounded w-full">${sueMedios('Efectivo')}</select></div></div>
+  <p class="small">Completá solo a quienes cobran hoy. Cada pago queda como una salida de Caja (concepto Sueldos). Si a alguien le pagás una parte en efectivo y otra por transferencia, usá <b>➕ Pagar una parte con otro medio</b>.</p>${filas}
   <button onclick="sueldoPagarOk()" class="bg-emerald-700 px-4 py-2 rounded w-full font-semibold">Registrar pagos</button></div>`);
 }
 async function sueldoPagarOk(){
@@ -9581,7 +9733,11 @@ async function sueldoPagarOk(){
   const g=f=>d.querySelector(`[data-f="${f}"]`).value,m=gNumInput(g('monto'));
   if(g('monto').trim()===''||m===null)continue;
   if(m<=0)return alert('El monto de '+sueNombre(d.dataset.emp)+' tiene que ser mayor a 0.');
-  pagos.push({empleado_id:d.dataset.emp,fecha:fechaP,monto:m,dias:gNumInput(g('dias')),horas:gNumInput(g('horas')),detalle:g('detalle').trim()||null,medio});
+  const dv=mmDividir('e'+d.dataset.emp,m);if(dv.error)return alert(sueNombre(d.dataset.emp)+': '+dv.error);
+  const det=g('detalle').trim()||null;
+  pagos.push({empleado_id:d.dataset.emp,fecha:fechaP,monto:dv.principal,dias:gNumInput(g('dias')),horas:gNumInput(g('horas')),detalle:det,medio});
+  /* las partes por otros medios no suman días ni horas otra vez */
+  dv.partes.forEach(x=>pagos.push({empleado_id:d.dataset.emp,fecha:fechaP,monto:x.monto,dias:null,horas:null,detalle:det,medio:x.medio}));
  }
  if(!pagos.length)return alert('Poné el monto de al menos una persona.');
  try{
