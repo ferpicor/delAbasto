@@ -8955,8 +8955,14 @@ function renderListaOperativa(tipo,contenedorId){
 }
 /* ───────── Gastos y vencimientos (solo Dueño) ───────── */
 const GASTO_TIPOS=[['Alquiler','🏠'],['Tarjeta','💳'],['Sueldo','👥'],['Impuesto','🧾'],['Servicio','🔧'],['Proveedor','🚚'],['Otros','📦']];
-const GASTO_FREC=[['unica','Una sola vez'],['mensual','Todos los meses'],['bimestral','Cada 2 meses'],['trimestral','Cada 3 meses'],['semestral','Cada 6 meses'],['anual','Todos los años']];
+const GASTO_FREC=[['unica','Una sola vez'],['diaria_lv','De lunes a viernes (diario)'],['diaria_ls','De lunes a sábado (diario)'],['diaria','Todos los días (diario)'],['mensual','Todos los meses'],['bimestral','Cada 2 meses'],['trimestral','Cada 3 meses'],['semestral','Cada 6 meses'],['anual','Todos los años']];
 const GASTO_MESES_N={mensual:1,bimestral:2,trimestral:3,semestral:6,anual:12};
+/* Gastos diarios: días de la semana en que se paga (0=domingo) y cuántos pagos hay en un mes promedio (para el costo fijo mensual). */
+const GASTO_DIAS={diaria_lv:[1,2,3,4,5],diaria_ls:[1,2,3,4,5,6],diaria:[0,1,2,3,4,5,6]};
+const GASTO_DIAS_MES={diaria_lv:5*52/12,diaria_ls:6*52/12,diaria:365/12};
+function gastoVecesPorMes(frec){return GASTO_DIAS_MES[frec]||1/(GASTO_MESES_N[frec]||1)}
+/* Si la fecha cae en un día que no se paga (ej. sábado en un gasto de lunes a viernes), pasa al próximo día que corresponde. */
+function gastoDiaValido(frec,iso){const d=gFecha(iso),ok=GASTO_DIAS[frec];if(!ok)return iso;for(let i=0;i<8&&!ok.includes(d.getDay());i++)d.setDate(d.getDate()+1);return gISO(d)}
 const GASTO_MEDIOS=['Efectivo','Transferencia','Débito automático','Tarjeta','Cheque','Otro'];
 const GASTO_PLANTILLAS=[
  {t:'🏠 Alquiler',nombre:'Alquiler',tipo:'Alquiler',frec:'mensual',dd:1,dh:10},
@@ -9089,11 +9095,19 @@ function gastoVentanaTxt(g){
  return `del ${gFmt(g.desde)} al ${gFmt(g.hasta)}`;
 }
 function gastoSiguiente(g){
- const n=GASTO_MESES_N[g.frec];if(!n)return null;
- const a=gFecha(g.desde),b=gFecha(g.hasta),dd=g.diaDesde||a.getDate(),dh=g.diaHasta||b.getDate();
- const cruza=b.getMonth()!==a.getMonth()||b.getFullYear()!==a.getFullYear();
- const ult=(y,m)=>new Date(y,m+1,0).getDate(),y=a.getFullYear(),m=a.getMonth()+n,m2=cruza?m+1:m;
- const f1=new Date(y,m,Math.min(dd,ult(y,m)));let f2=new Date(y,m2,Math.min(dh,ult(y,m2)));if(f2<f1)f2=f1;
+ let f1,f2,dd,dh;
+ const dias=GASTO_DIAS[g.frec];
+ if(dias){
+  /* diario: el próximo día que se paga, un solo día de ventana */
+  f1=gFecha(g.desde);do{f1.setDate(f1.getDate()+1)}while(!dias.includes(f1.getDay()));
+  f2=f1;dd=dh=f1.getDate();
+ }else{
+  const n=GASTO_MESES_N[g.frec];if(!n)return null;
+  const a=gFecha(g.desde),b=gFecha(g.hasta);dd=g.diaDesde||a.getDate();dh=g.diaHasta||b.getDate();
+  const cruza=b.getMonth()!==a.getMonth()||b.getFullYear()!==a.getFullYear();
+  const ult=(y,m)=>new Date(y,m+1,0).getDate(),y=a.getFullYear(),m=a.getMonth()+n,m2=cruza?m+1:m;
+  f1=new Date(y,m,Math.min(dd,ult(y,m)));f2=new Date(y,m2,Math.min(dh,ult(y,m2)));if(f2<f1)f2=f1;
+ }
  return {nombre:g.nombre,tipo:g.tipo,monto:g.fijo?g.monto:null,monto_estimado:g.montoEst,monto_fijo:g.fijo,...(g.noFijo?{no_fijo:true}:{}),dia_desde:dd,dia_hasta:dh,
   fecha_desde:gISO(f1),fecha_hasta:gISO(f2),frecuencia:g.frec,aviso_dias:g.aviso,notas:g.notas||null,estado:'pendiente',serie_id:g.serie||g.id};
 }
@@ -9182,14 +9196,36 @@ function gastoEditar(id){
   <div><label class="small">Hasta (vacío = un solo día)</label><input id="gHasta" type="date" class="border p-2 rounded w-full" value="${g&&g.hasta!==g.desde?g.hasta:''}"></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small">Monto (vacío = a confirmar)</label><input id="gMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${g&&g.monto!=null?g.monto:''}" placeholder="a confirmar"></div>
   <div><label class="small">Monto estimado (opcional)</label><input id="gEst" inputmode="decimal" class="border p-2 rounded w-full" value="${g&&g.montoEst!=null?g.montoEst:''}" placeholder="aprox."></div></div>
-  <div class="grid grid-cols-2 gap-2"><div><label class="small">Se repite</label><select id="gFrec" class="border p-2 rounded w-full">${GASTO_FREC.map(([v,t])=>`<option value="${v}" ${v===(g?.frec||'unica')?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div class="grid grid-cols-2 gap-2"><div><label class="small">Se repite</label><select id="gFrec" onchange="gastoFrecCambio(true)" class="border p-2 rounded w-full">${GASTO_FREC.map(([v,t])=>`<option value="${v}" ${v===(g?.frec||'unica')?'selected':''}>${t}</option>`).join('')}</select></div>
   <div><label class="small">Avisar antes (días)</label><input id="gAviso" type="number" min="0" max="60" class="border p-2 rounded w-full" value="${g?g.aviso:3}"></div></div>
-  <label class="flex items-center gap-2 text-sm"><input id="gFijo" type="checkbox" ${g?.fijo?'checked':''}> El monto es siempre el mismo (se copia al mes siguiente)</label>
+  <p id="gDiarioNota" class="small" style="display:none">Se carga un día por vez: al registrar el pago se crea el del próximo día que corresponde. Un día que no se paga (feriado, cierre) lo salteás desde acá con "⏭ Saltear".</p>
+  <label class="flex items-center gap-2 text-sm"><input id="gFijo" type="checkbox" ${g?.fijo?'checked':''}> El monto es siempre el mismo (se copia al siguiente pago)</label>
   <label class="flex items-center gap-2 text-sm"><input id="gNoFijo" type="checkbox" ${g?.noFijo?'checked':''}> No contar como gasto fijo mensual</label>
   <div><label class="small">Notas</label><textarea id="gNotas" rows="2" class="border p-2 rounded w-full">${esc(g?.notas||'')}</textarea></div>
   ${pag?`<div class="grid grid-cols-3 gap-2"><div><label class="small">Pagado el</label><input id="gPagFecha" type="date" class="border p-2 rounded w-full" value="${g.pagadoFecha||hoy}"></div><div><label class="small">Importe pagado</label><input id="gPagMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${g.montoPagado??g.monto??''}"></div><div><label class="small">Medio</label><select id="gPagMedio" class="border p-2 rounded w-full">${(g.medio&&!GASTO_MEDIOS.includes(g.medio)?GASTO_MEDIOS.concat([g.medio]):GASTO_MEDIOS).map(x=>`<option ${x===g.medio?'selected':''}>${esc(x)}</option>`).join('')}</select></div></div>`:''}
   <div class="grid grid-cols-${g?(pag?3:2):1} gap-2"><button onclick="gastoGuardar('${g?g.id:''}')" class="bg-blue-600 px-4 py-2 rounded font-semibold">Guardar</button>${g&&pag?`<button onclick="gastoReabrir('${g.id}')" class="border px-4 py-2 rounded font-semibold">↩ Volver a pendiente</button>`:''}${g?`<button onclick="gastoEliminar('${g.id}')" class="bg-rose-700 px-4 py-2 rounded font-semibold">🗑️ Eliminar</button>`:''}</div>
-  ${g&&g.frec!=='unica'&&!pag?'<p class="small">Para que deje de repetirse, cambiá "Se repite" a "Una sola vez".</p>':''}</div>`);
+  ${g&&g.frec!=='unica'&&!pag?`<button type="button" onclick="gastoSaltear('${g.id}')" class="border px-4 py-2 rounded w-full font-semibold">⏭ Saltear ${GASTO_DIAS[g.frec]?'este día (no se paga)':'esta vez (no se paga)'}</button><p class="small">Para que deje de repetirse, cambiá "Se repite" a "Una sola vez".</p>`:''}</div>`);
+ gastoFrecCambio(false);
+}
+/* Un gasto diario es de un solo día: se bloquea "Hasta" y, al elegirlo, el aviso pasa a 0 (solo el mismo día). */
+function gastoFrecCambio(ajustar){
+ const v=document.getElementById('gFrec')?.value,d=!!GASTO_DIAS[v],h=document.getElementById('gHasta'),av=document.getElementById('gAviso'),n=document.getElementById('gDiarioNota');
+ if(h){h.disabled=d;if(d)h.value=''}
+ if(n)n.style.display=d?'':'none';
+ if(ajustar&&av){
+  if(d&&Number(av.value)===3){av.value=0;av.dataset.auto='1'}
+  else if(!d&&av.dataset.auto==='1'){av.value=3;delete av.dataset.auto}
+ }
+ const desde=document.getElementById('gDesde');
+ if(ajustar&&d&&desde&&desde.value){const ok=gastoDiaValido(v,desde.value);if(ok!==desde.value)desde.value=ok}
+}
+/* Saltear una vez: no se paga y el gasto pasa a la fecha siguiente (sin crear ni borrar registros). */
+async function gastoSaltear(id){
+ const g=(state.gastos||[]).find(x=>String(x.id)===String(id));if(!g||g.estado==='pagado'||g.frec==='unica')return;
+ const sig=gastoSiguiente(g);if(!sig)return;
+ if(!confirm(`¿Saltear ${GASTO_DIAS[g.frec]?'el '+gFmt(g.desde):'este pago ('+gastoVentanaTxt(g)+')'}?\n\nNo se registra ningún pago ni sale plata de Caja. Pasa al siguiente: ${gastoVentanaTxt({desde:sig.fecha_desde,hasta:sig.fecha_hasta})}.`))return;
+ try{await dbUpdate('gastos',g.id,{fecha_desde:sig.fecha_desde,fecha_hasta:sig.fecha_hasta,dia_desde:sig.dia_desde,dia_hasta:sig.dia_hasta});cerrarModal();await gastosCargar()}
+ catch(e){alert('No se pudo saltear: '+e.message)}
 }
 function gastoPlantilla(i){
  const p=GASTO_PLANTILLAS[i],h=new Date(),f=(dia)=>{const d=new Date(h.getFullYear(),h.getMonth(),dia);if(d<new Date(h.getFullYear(),h.getMonth(),h.getDate()))d.setMonth(d.getMonth()+1);return gISO(d)};
@@ -9198,10 +9234,17 @@ function gastoPlantilla(i){
  document.getElementById('gNombre').value=p.nombre;document.getElementById('gTipo').value=p.tipo;document.getElementById('gFrec').value=p.frec;
  document.getElementById('gDesde').value=desde;document.getElementById('gHasta').value=hasta&&hasta>desde?hasta:'';
  if(p.tipo==='Sueldo'||p.tipo==='Alquiler')document.getElementById('gFijo').checked=false;
+ gastoFrecCambio(true);
 }
 async function gastoGuardar(id){
- const nombre=document.getElementById('gNombre').value.trim(),desde=document.getElementById('gDesde').value;let hasta=document.getElementById('gHasta').value||desde;
+ const nombre=document.getElementById('gNombre').value.trim();let desde=document.getElementById('gDesde').value,hasta=document.getElementById('gHasta').value||desde;
  if(!nombre)return alert('Poné un nombre.');if(!desde)return alert('Elegí desde qué fecha se puede pagar.');if(hasta<desde)return alert('"Hasta" no puede ser anterior a "Desde".');
+ const frecSel=document.getElementById('gFrec').value;
+ if(GASTO_DIAS[frecSel]){
+  const ok=gastoDiaValido(frecSel,desde);
+  if(ok!==desde){alert('El '+gFmt(desde)+' no se paga en este gasto ('+(GASTO_FREC.find(x=>x[0]===frecSel)||[])[1].toLowerCase()+'): empieza el '+gFmt(ok)+'.');desde=ok}
+  hasta=desde;
+ }
  const g=id?(state.gastos||[]).find(x=>String(x.id)===String(id)):null;
  const o={nombre,tipo:document.getElementById('gTipo').value,fecha_desde:desde,fecha_hasta:hasta,monto:gNumInput(document.getElementById('gMonto').value),monto_estimado:gNumInput(document.getElementById('gEst').value),
   frecuencia:document.getElementById('gFrec').value,aviso_dias:Number(document.getElementById('gAviso').value||0),monto_fijo:document.getElementById('gFijo').checked,notas:document.getElementById('gNotas').value.trim()||null};
@@ -9209,7 +9252,10 @@ async function gastoGuardar(id){
  if(!g||g.desde!==desde||g.hasta!==hasta){o.dia_desde=gFecha(desde).getDate();o.dia_hasta=gFecha(hasta).getDate()}
  if(g&&g.estado==='pagado'){o.pagado_fecha=document.getElementById('gPagFecha')?.value||g.pagadoFecha||null;o.monto_pagado=gNumInput(document.getElementById('gPagMonto')?.value);o.medio=document.getElementById('gPagMedio')?.value||null}
  try{if(g)await dbUpdate('gastos',g.id,o);else await dbInsert('gastos',o);cerrarModal();await gastosCargar()}
- catch(e){alert('No se pudo guardar: '+e.message)}
+ catch(e){
+  const m=String(e.message||e);
+  if(GASTO_DIAS[o.frecuencia]&&/check|constraint|enum|invalid input value/i.test(m))return alert('Falta correr migracion_gasto_diario.sql en Supabase para poder guardar gastos diarios.');
+  alert('No se pudo guardar: '+m)}
 }
 async function gastoEliminar(id){
  if(!confirm('¿Eliminar este gasto? Si se repite, el mes siguiente no se genera.'+((state.gastos||[]).find(x=>String(x.id)===String(id))?.cajaId?'\n\nEl movimiento de Caja ya registrado NO se borra.':'')))return;
@@ -9428,8 +9474,7 @@ function fijosCalcular(){
   arr.sort((a,b)=>b.desde.localeCompare(a.desde));const u=arr[0];
   if(u.frec==='unica'||u.noFijo)return;
   let base=null;for(const g of arr){const v=g.monto??g.montoPagado??g.montoEst;if(v!=null){base=v;break}}
-  const n=FREC_N[u.frec]||1;
-  items.push({origen:'rec',id:u.id,nombre:u.nombre,cat:u.tipo,frec:u.frec,base,mes:base==null?0:base/n,sin:base==null});
+  items.push({origen:'rec',id:u.id,nombre:u.nombre,cat:u.tipo,frec:u.frec,base,mes:base==null?0:base*gastoVecesPorMes(u.frec),sin:base==null});
  });
  (state.fijos||[]).filter(f=>f.activo!==false).forEach(f=>{const n=FREC_N[f.frecuencia]||1,b=Number(f.monto)||0;items.push({origen:'man',id:f.id,nombre:f.nombre,cat:f.categoria||'Otros',frec:f.frecuencia||'mensual',base:b,mes:b/n,sin:false,f})});
  return items;
@@ -9460,7 +9505,7 @@ function fijoEditar(id){
   <div class="grid grid-cols-2 gap-2"><div><label class="small">Nombre</label><input id="fjNombre" class="border p-2 rounded w-full" value="${esc(f?.nombre||'')}" placeholder="Ej: Internet"></div>
   <div><label class="small">Categoría</label><select id="fjCat" class="border p-2 rounded w-full">${FIJO_CATS.map(c=>`<option ${c===(f?.categoria||'Servicio')?'selected':''}>${c}</option>`).join('')}</select></div></div>
   <div class="grid grid-cols-2 gap-2"><div><label class="small">Monto</label><input id="fjMonto" inputmode="decimal" class="border p-2 rounded w-full" value="${f?f.monto:''}"></div>
-  <div><label class="small">Cada cuánto se paga</label><select id="fjFrec" class="border p-2 rounded w-full">${GASTO_FREC.filter(x=>x[0]!=='unica').map(([v,t])=>`<option value="${v}" ${v===(f?.frecuencia||'mensual')?'selected':''}>${t}</option>`).join('')}</select></div></div>
+  <div><label class="small">Cada cuánto se paga</label><select id="fjFrec" class="border p-2 rounded w-full">${GASTO_FREC.filter(x=>x[0]!=='unica'&&!GASTO_DIAS[x[0]]).map(([v,t])=>`<option value="${v}" ${v===(f?.frecuencia||'mensual')?'selected':''}>${t}</option>`).join('')}</select></div></div>
   <div><label class="small">Notas</label><textarea id="fjNotas" rows="2" class="border p-2 rounded w-full">${esc(f?.notas||'')}</textarea></div>
   ${f?`<label class="flex items-center gap-2 text-sm"><input id="fjActivo" type="checkbox" ${f.activo!==false?'checked':''}> Activo (si lo desmarcás deja de sumar)</label>`:''}
   ${h.length?`<div class="small">Historial de montos: ${h.map(x=>`${gFmt(x.fecha)} → ${money(x.monto)}`).join(' · ')}</div>`:''}
