@@ -4400,6 +4400,7 @@ async function finpConfirmarPago(provId){
  const monto=finpR(document.getElementById('fpMonto')?.value);if(!(monto>0))return alert('Poné un monto mayor a 0.');
  const regul=!!document.getElementById('fpRegul')?.checked;
  const im=finpLeerImput('fp',monto);if(im.error)return alert(im.error);
+ if(regul){const pk=finpProv(provId);if(pk&&pk.aFavor>0&&!confirm(`${pk.nombre} tiene ${money(pk.aFavor)} a favor sin usar.\n\nSi esas facturas las cubrió ese saldo, cancelá y usá el botón "Usar saldo a favor" de cada factura pendiente. Si las regularizás, el saldo a favor queda colgado y después hay que compensarlo.\n\n¿Regularizar igual?`))return}
  const dv=regul?{principal:monto,partes:[]}:mmDividir('fp',monto);if(dv.error)return alert(dv.error);
  const medio=regul?null:document.getElementById('fpMedio')?.value;
  const fecha=document.getElementById('fpFecha')?.value||null,ref=(document.getElementById('fpRef')?.value||'').trim()||null;
@@ -4478,6 +4479,27 @@ async function finpGuardarDeudaPrevia(provId){
  const m=finpR(document.getElementById('fdMonto')?.value);if(m<0)return alert('No puede ser negativa.');
  try{await rpc('crm_set_saldo_inicial_v1',{p_proveedor_id:provId,p_monto:m});await finpCargar();alert('Deuda anterior guardada.');abrirFichaProveedor(provId)}catch(e){alert('No se pudo guardar.\n\n'+e.message)}
 }
+/* ---- compensar saldo a favor con lo que se marcó "ya estaba pagado" (regularización) ---- */
+function finpRegulTotal(provId){
+ const ids=new Set(FIN2.pagos.filter(g=>String(g.provId)===String(provId)&&g.origen==='regularizacion'&&!g.anulado).map(g=>g.id));
+ return finpR(FIN2.imps.filter(x=>ids.has(x.pagoId)).reduce((a,x)=>a+x.monto,0));
+}
+async function finpCompensarSaldo(provId){
+ if(!finpDueno())return alert('Solo el dueño puede compensar saldos de proveedores.');
+ const p=finpProv(provId);if(!p)return;
+ const reg=finpRegulTotal(provId),m=Math.min(p.aFavor,reg);
+ if(!(m>0))return alert('No hay deuda marcada como "ya estaba pagado" contra la que compensar el saldo a favor.');
+ if(!confirm(`${p.nombre} tiene ${money(p.aFavor)} a favor y ${money(reg)} marcados como "ya estaba pagado" (regularización).\n\nSe van a usar ${money(m)} del saldo a favor para dar por pagadas esas facturas, empezando por la deuda más vieja.\n\nResultado: el saldo a favor baja ${money(m)}${p.aFavor>m?` (quedan ${money(p.aFavor-m)} a favor)`:' a $0'}, la deuda no cambia y NO se mueve Caja.\n\n¿Seguir?`))return;
+ try{
+  const r=await rpc('crm_compensar_regularizacion_v1',{p_proveedor_id:provId,p_monto:null});
+  await finpCargar();
+  alert(`Listo: se compensaron ${money(r.compensado)}. Saldo a favor: ${money(r.a_favor_restante)}. Deuda: ${money(r.deuda)}. Caja no se tocó.`);
+  abrirFichaProveedor(provId);
+ }catch(e){
+  const t=String(e&&e.message||e);
+  alert('No se compensó nada.\n\n'+(/crm_compensar_regularizacion_v1|schema cache|Could not find the function/i.test(t)?'Falta correr migracion_compensar_saldo_favor.sql en Supabase.':t));
+ }
+}
 /* ---- pedir confirmación por WhatsApp ---- */
 function finpWhatsPagos(provId){
  const p=state.proveedores.find(x=>String(x.id)===String(provId));if(!p)return;
@@ -4526,7 +4548,7 @@ function abrirFichaProveedor(id){
   const pend=finpFacturasPend(p.id);
   const pagos=FIN2.pagos.filter(g=>String(g.provId)===String(p.id)).slice(0,30);
   fin=`<div class="grid ${chqTileFicha(p.id)?'grid-cols-2':'grid-cols-3'} gap-2"><div class="p-3 rounded-lg ${k.deuda>0?'bg-rose-50':'bg-slate-50'}"><span class="small">Le debés</span><div class="font-bold money">${money(k.deuda)}</div></div><div class="p-3 rounded-lg ${k.aFavor>0?'bg-emerald-50':'bg-slate-50'}"><span class="small">A tu favor</span><div class="font-bold money">${money(k.aFavor)}</div></div>${chqTileFicha(p.id)}<div class="p-3 rounded-lg bg-slate-50"><span class="small">Sin confirmar</span><div class="font-bold money">${money(k.montoSinConf)}</div></div></div>
-  ${dueno?`<div class="flex flex-wrap gap-2"><button type="button" onclick="finpAbrirPagar(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💸 Pagar</button><button type="button" onclick="chqAbrirEmitir(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💳 Pagar con cheques</button><button type="button" onclick="finpAbrirDeudaPrevia(${p.id})" class="bg-slate-600 text-white px-3 py-2 rounded-lg text-sm">📝 Deuda anterior${k.siPend>0?' ('+money(k.siPend)+')':''}</button>${k.sinConf>0?`<button type="button" onclick="finpWhatsPagos(${p.id})" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm">📲 Pedir confirmación</button>`:''}</div>`:''}
+  ${dueno?`<div class="flex flex-wrap gap-2"><button type="button" onclick="finpAbrirPagar(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💸 Pagar</button><button type="button" onclick="chqAbrirEmitir(${p.id})" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">💳 Pagar con cheques</button><button type="button" onclick="finpAbrirDeudaPrevia(${p.id})" class="bg-slate-600 text-white px-3 py-2 rounded-lg text-sm">📝 Deuda anterior${k.siPend>0?' ('+money(k.siPend)+')':''}</button>${k.aFavor>0&&finpRegulTotal(p.id)>0?`<button type="button" onclick="finpCompensarSaldo(${p.id})" class="bg-amber-600 text-white px-3 py-2 rounded-lg text-sm" title="El saldo a favor ya pagó facturas que se marcaron como 'ya estaba pagado'">🧮 Compensar saldo a favor</button>`:''}${k.sinConf>0?`<button type="button" onclick="finpWhatsPagos(${p.id})" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm">📲 Pedir confirmación</button>`:''}</div>`:''}
   ${(pend.length||k.siPend>0)?`<div><b>Pendiente de pago</b><div class="mt-1 max-h-48 overflow-auto">${k.siPend>0?`<div class="border-b py-2 flex justify-between gap-2 text-sm"><span>Deuda anterior al sistema</span><b class="money">${money(k.siPend)}</b></div>`:''}${pend.map(f=>`<div class="border-b py-2 flex justify-between gap-2 text-sm items-center"><span>${f.fecha?finpFechaCorta(String(f.fecha).slice(0,10)):''} · ${esc(String(f.producto).slice(0,34))}${f.comprobante?' · '+esc(f.comprobante):''}<br><span class="small">${f.estado==='parcial'?'pago parcial · ':''}hace ${f.dias||0} día(s)${factVencChip(f.id)}${chqComprometido(f.id)>0?` · <b>cheques emitidos ${money(chqComprometido(f.id))}</b>`:''}</span></span><span class="text-right"><b class="money">${money(f.saldo)}</b>${dueno?`<br><button type="button" onclick="finpAbrirPagar(${p.id},${f.id})" class="text-blue-600 text-xs">Pagar</button>${k.aFavor>0?` <button type="button" onclick="finpUsarSaldo(${p.id},${f.id})" class="text-emerald-700 text-xs">Usar saldo a favor</button>`:''}`:''}</span></div>`).join('')}</div></div>`:''}
   ${chqFichaHTML(p,dueno)}<div><b>Pagos</b><div class="mt-1 max-h-56 overflow-auto">${pagos.map(g=>{const libre=finpLibreDe(g);const tipo=g.origen==='cheque'?esc(g.ref||'Cheque'):g.origen==='directo'?'Cliente pagó directo':g.origen==='regularizacion'?'Regularización':'Pago desde '+esc(g.medio||'cuenta');return `<div class="border-b py-2 flex justify-between gap-2 text-sm items-center ${g.anulado?'opacity-50':''}"><span>${finpPagoTextoHTML(g,`${finpFechaCorta(g.fecha)} · ${tipo}${g.ref&&g.origen!=='cheque'?' · ref: '+esc(g.ref):''}`)}${g.anulado?' · <b>anulado</b>':''}<br>${g.origen==='directo'&&!g.anulado?`<span class="fp-chip ${g.estado==='confirmado'?'fp-ok':(finpDias(g.fecha)>7?'fp-bad':'fp-warn')}">${g.estado==='confirmado'?'confirmado':'sin confirmar · hace '+finpDias(g.fecha)+' d'}</span>`:''}${libre>0?`<span class="fp-chip fp-ok">${money(libre)} a favor</span>`:''}</span><span class="text-right"><b class="money">${money(g.monto)}</b>${dueno&&!g.anulado?`<br>${g.origen==='directo'?`<button type="button" onclick="finpConfirmar(${g.id},${p.id},${g.estado==='confirmado'?'false':'true'})" class="text-emerald-700 text-xs">${g.estado==='confirmado'?'Desmarcar confirmación':'✓ Marcar confirmado'}</button> · `:''}${g.origen==='cheque'?'<span class="small">se maneja desde el cheque</span>':`<button type="button" onclick="finpAnular(${g.id},${p.id})" class="text-rose-600 text-xs">Anular</button>`}`:''}</span></div>`}).join('')||'<div class="text-slate-400 text-sm">Todavía no hay pagos cargados.</div>'}</div></div>`;
  }
